@@ -1,117 +1,143 @@
 # From Here to Stars
 
-Phone astrophotography with a Samsung Galaxy S10e: Windows capture controls,
-RAW image stacking, and optional deterministic image cleanup.
+Turn a phone into an astrophotography camera: capture a series, bring the original
+images to your computer, align the stars, and inspect the resulting stack.
 
-From Here to Stars started as AstroCam. It uses the same S10e when moving
-between computers, with a roadmap toward live stacking, target finding and
-telescope tracking. Existing scripts and output files retain their AstroCam
-filenames.
+**Public developer preview · Windows · physically tested with a Galaxy S10e.**
+The desktop interface is currently in Danish. Setup is manual; this is source
+code for early testers, not a packaged installer.
 
-Repository: https://github.com/3dDragonfly/from-here-to-stars
+![From Here to Stars control panel displaying a saved S10e star-field stack](docs/images/control-panel.png)
 
-## Current capabilities
+*The panel displays a real saved 10-frame S10e RAW stack. This is an offline
+view of recorded images, not a live connection. Display stretching makes faint
+structure visible; no stars were generated or added.*
 
-- Capture a timed series using Samsung Camera in Pro mode and download new files.
-- Select usable DNG frames and align stars across a wide field.
-- Compare quality-weighted MAD and Winsorized sigma-clipped integration.
-- Save linear float32 TIFF masters, viewing images and measurement reports.
-- Optionally reduce background noise for display without changing the master.
+[Try the preview](#try-the-preview) · [Report a problem](https://github.com/3dDragonfly/from-here-to-stars/issues/new) · [How to help](CONTRIBUTING.md) · [Roadmap](TODO.txt)
 
-Live stacking, Raspberry Pi deployment, mount control, automatic targeting and
-tracking through clouds are planned. They are not implemented by this release.
-See [TODO.txt](TODO.txt).
+## What works now
 
-## Windows setup
+- A Windows control panel for capture, transfer, focus checks and image viewing.
+- Direct Samsung Pro control over paired Wi-Fi/ADB, without Phone Link.
+- JPEG + DNG transfer with SHA-256 verification, preserving phone originals.
+- An incremental aligned JPEG preview, plus a separate full-resolution RAW stack.
+- Quality-weighted MAD and Winsorized integration, preserving linear masters.
+- Mouse-wheel zoom, drag-to-pan, scrollbars and a true 100% image view.
+- A local authenticated API for scripts and assistants using the same capture queue.
 
-Use 64-bit Windows and Python 3.13 (tested with 3.13.7). Enable Add Python to PATH
-when installing Python. An SSD and 16 GB RAM are practical recommendations, not
-measured minimum requirements. Leave room for captures and temporary images:
-the stacker caches approximately 146 MB per accepted S10e frame, plus results.
+The current capture adapters expect an S10e. Other Android phones and iPhone are
+**planned**, not supported yet. Bluetooth camera control, automatic connection
+failover, mount control and prediction through clouds are also planned. Full RAW
+live stacking is not implemented; the current live preview uses reduced JPEGs.
 
-1. Download or clone this repository.
-2. Install dependencies from PowerShell in the repository directory:
+## Measured on the development phone
+
+Reference device: **Samsung Galaxy S10e SM-G970F, Android 12**.
+
+| Check | Observed result |
+| --- | --- |
+| Samsung Pro via Wi-Fi | 10 s, ISO 800, f/1.5, JPEG + 4032×3024 DNG; matching checksums |
+| One capture through the main panel | 25 s including 10 s exposure, transfer and preview |
+| USB file transfer | 24.7 MB DNG, three checked transfers, median 0.775 s / 31.85 MB/s |
+| Focus control | Samsung Pro value set and read back; Camera2 metadata readback also tested |
+| Zoom and pan | Real Tk mouse/drag/scroll tests, with viewport-bounded rendering |
+
+USB timing measures only file transfer, excludes checksum time, uses no compression,
+and may benefit from repeated-file caching. It does not establish the negotiated
+USB generation or full capture cadence. USB was benchmarked separately; the GUI
+currently selects one connection and does not automatically switch transports.
+The new direct-connection focus sweep still needs a clear-sky comparison.
+
+The optional Camera2 companion reports a maximum exposure of **0.1 s** on this
+S10e firmware. Samsung Pro was verified at **10 s**. These are different capture
+paths; the app rejects unsupported exposure requests instead of silently shortening them.
+
+## Try the preview
+
+1. Download or clone the repository onto the drive where images and results should live.
+2. Install **64-bit Python 3.13 with Tkinter**, then install the dependencies:
 
    ```powershell
-   python -m pip install -r ".\AstroCam-Stack\requirements.txt"
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r .\AstroCam-Stack\requirements.txt
    ```
 
-3. Download the Windows package from the official
-   [scrcpy project](https://github.com/Genymobile/scrcpy). Extract its complete
-   contents beside `AstroCam-Capture.cmd`. Keep the bundled ADB files and DLLs
-   together. Third-party binaries are not included here.
-4. Enable USB debugging on the S10e, connect it with a data cable, and authorize
-   this computer on the phone. Each new computer needs its own authorization.
+3. Double-click **From-Here-to-Stars.cmd**. The launcher prefers the project `.venv`.
+4. You can inspect the viewer without connecting a phone: click **Åbn …** (Open)
+   above the picture and choose `docs/images/example-stack.jpg`. Use the wheel
+   to zoom, drag to move, **100 %** for individual pixels and **Tilpas** to fit.
+5. For capture, download the Windows package from the official
+   [scrcpy project](https://github.com/Genymobile/scrcpy). Keep `adb.exe` and its
+   DLLs together. In **Forbindelse …** (Connection), use **Vælg adb.exe** to locate it.
+6. Choose **Samsung Pro via Wi-Fi** and follow the
+   [pairing and camera setup](android/README.md). Enable RAW in Samsung Pro,
+   set ISO/shutter on the phone and match the panel fields before capturing.
 
-## Capture
+The Samsung Pro path does not require our Android companion APK. The optional
+Camera2 path requires a locally built companion; source and Windows build
+instructions are in [android/README.md](android/README.md). No APK, EXE installer,
+ADB binary, dependencies or signing keys are shipped in this preview.
 
-Open Samsung Camera, select Pro mode, enable RAW saving, and set exposure,
-ISO and focus manually. The exposure field controls scheduling;
-it does not set the camera's actual shutter speed. Match those values yourself.
-The current Pro-mode check expects the camera's English UI label `Pro, Mode`.
+Images, logs and temporary processing files stay under the project's `runtime`
+directory. For the development setup the complete workspace is on F:.
+See [control/README.md](control/README.md) for focus, API and legacy Phone Link details.
 
-Double-click `AstroCam-Capture.cmd`. With exactly one authorized ADB device,
-the script discovers it automatically. If several connections exist, supply
-the S10e's ADB serial explicitly:
+## Stack an existing RAW series
 
-```powershell
-.\AstroCam-Capture.cmd -Device "YOUR_S10E_ADB_SERIAL"
-```
-
-For an already configured ADB Wi-Fi connection, use its `IP:port` as the serial.
-The script does not establish wireless debugging itself. Captures are downloaded
-after the series finishes into `AstroCam-billeder`. Stopping early leaves photos
-on the phone. The original files are not deleted.
-
-## Stack existing DNG images
-
-Double-click `AstroCam-Stack.cmd` and select one capture folder, or run:
+Choose **Fuld RAW-stack …** in the panel, or use a local folder containing DNGs:
 
 ```powershell
 python .\AstroCam-Stack\astrocam_stack.py --input "D:\AstroCam\session"
 ```
 
-The default v0.4 pipeline compares both integration methods. Use `--legacy`
-for the earlier v0.3 pipeline. Results go to a new folder inside the session;
-input DNG files are opened read-only. See
-[the detailed v0.4 notes](AstroCam-Stack/LAES-MIG-v0.4.txt).
+The v0.4 pipeline compares quality-weighted MAD and Winsorized integration.
+It saves linear float32 TIFF masters separately from stretched viewing images.
+See [the stacking guide](AstroCam-Stack/LAES-MIG-v0.4.txt).
 
-## Optional viewing cleanup
+Dark/flat calibration is planned. Display cleanup is not sensor calibration;
+background removal can suppress faint diffuse structures. Keep the original RAWs
+and linear master for measurements. Neither integration method is universally best.
+
+## Where we want to go
+
+Keep **one desktop GUI** with camera backends that report their actual capabilities.
+The S10e is our reference phone, not a permanent product restriction. A future
+baseline should work with processed images, with RAW/manual controls added where
+supported. A missing feature should not make the entire phone unusable.
+
+Next priorities are broader Android testing, connection recovery, image-quality
+feedback and clear-sky focus/stacking validation. Later goals include Raspberry Pi
+processing, target finding, mount control and tracking through cloud gaps.
+
+An iPhone companion would use AVFoundation and the shared protocol. iOS work is
+planned and welcomes contributors with Apple development/testing access. No
+recurring Apple developer membership is currently funded; App Store/TestFlight
+distribution needs an agreed funding/publishing arrangement. This does not block
+the Windows/Android preview. ProRAW and Bayer RAW must be treated as different data.
+
+## Help us test and shape it
+
+Feedback, connection reports, camera-capability measurements, documentation and
+interface translations are useful now. Please include your phone model, OS,
+connection and the exact step that failed when opening an issue. We are especially
+interested in Android/iOS camera developers and people who can test on other phones.
+See [CONTRIBUTING.md](CONTRIBUTING.md). No payment or commitment is required to give feedback.
+
+## Validation
 
 ```powershell
-python .\AstroCam-Stack\astrocam_cleanup.py --source "D:\AstroCam\session\Stack_v04_RESULT" --output "D:\AstroCam\cleaned"
-```
-
-Replace these example paths with the actual stack directory and a new output
-directory. Cleanup outputs are stretched, nonlinear viewing images. Background
-removal and smoothing can suppress faint diffuse structures. Preserve the linear
-master and RAW files for measurements. No generated or replacement stars are used.
-
-## Validation and limitations
-
-Run the synthetic registration, flux preservation and outlier rejection checks:
-
-```powershell
-python .\tests\test_advanced.py
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p "test_*.py"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\test_capture_connection.ps1
 ```
 
-The existing pipeline has processed a real 18-frame S10e series. Better alignment
-gave sharper stars, but did not improve every noise metric. Neither stacking
-method is universally best. Dark/flat calibration is still planned; current
-display cleanup is not a substitute for sensor calibration. Capture portability
-changes have not yet been verified with the physical phone on a second computer.
+Tests use synthetic images and simulated devices; they do not trigger the phone.
+Hardware results above refer to the reference device and are not broad compatibility
+claims. Second-PC portability and the new direct focus sweep remain unverified.
 
-The repository contains source and documentation. Personal captures, location
-metadata, generated results, local dependencies and experimental field-specific
-scripts are not included. A software license has not yet been selected.
+## Source and license
 
-## Planned tracking architecture
-
-The laptop or Raspberry Pi would measure multi-star drift before image alignment,
-maintain a live stack, and send corrections to a compatible motor controller.
-The controller would maintain continuous motor timing between image updates.
-During clouds, prediction would continue from reliable tracking history, with
-learning paused and uncertainty displayed. Recovery would verify the original
-star field before correcting accumulated drift. Actual hardware support depends
-on the board, firmware, mount geometry and measured performance.
+From Here to Stars started as AstroCam; earlier scripts retain their AstroCam names.
+This repository publishes development source and selected demonstration images.
+Personal captures, location metadata, runtime settings, tokens, dependencies and
+signing keys are excluded. A software license has not yet been selected; public
+source access should not be read as an open-source license grant.

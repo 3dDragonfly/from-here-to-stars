@@ -22,3 +22,14 @@ __pycache__/
 .env.*
 *.log
 local-settings.json
+runtime/
+!control/assets/pro-mode.png
+
+# Android local build products and signing keys
+android/build/
+*.keystore
+*.p12
+
+# Explicitly approved public showcase assets
+!docs/images/example-stack.jpg
+!docs/images/control-panel.png

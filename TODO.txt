@@ -1,7 +1,62 @@
 From Here to Stars - To-do list
-Updated: 2026-11-22
+Updated: 2026-11-29
+
+Product direction agreed 2026-11-29
+Budget agreed 2026-11-29: no recurring Apple developer membership is funded.
+Prioritize Windows and Android without requiring an Apple membership. Do not enroll,
+subscribe or introduce a paid Apple dependency for the owner. Native iPhone distribution
+is deferred until a separately funded publisher/contributor arrangement is agreed.
+Keep the shared protocol open to a future iOS backend. Evaluate import of compatible
+exported iPhone images separately; this does not imply iPhone remote camera support
+or validated ProRAW processing. Reconsidering any owner-paid plan requires new authorization.
+
+[x] Treat S10e as the development/reference phone; future support includes other Android phones and iPhone.
+[ ] Target broad model coverage using platform camera APIs and per-camera capabilities.
+    The normal path should not require a hand-written profile for every model;
+    isolate manufacturer-specific workarounds in verified backend profiles.
+[ ] Provide a baseline with processed-image capture/transfer, viewing and JPEG stacking,
+    even when RAW or manual controls are absent. Label the active image format clearly;
+    do not silently replace requested RAW, fabricate exposure support or claim RAW quality for JPEG.
+[ ] Enable RAW, manual ISO/shutter/focus and higher performance individually where
+    supported; adapt preview size, queue limits and cadence to measured performance.
+[ ] Define minimum OS/device requirements and a physical compatibility matrix:
+    older/budget, midrange and flagship Androids; older/newer iPhones with and without RAW.
+    Test missing capabilities, short maximum exposure and multiple available lenses.
+    Track basic operation and advanced features separately; broad coverage remains a goal
+    until validated, rather than a claimed percentage of supported models.
+[ ] Keep the same desktop GUI, layout and capture workflow across supported phones.
+    Common user actions call a shared controller; phone-specific backends translate
+    those actions. Transport selection remains separate from camera controls.
+    Unsupported controls stay in consistent locations, disabled with a clear reason;
+    never silently substitute exposure, focus units or RAW formats.
+[x] Verify USB transfer on the reference S10e: 24,697,608-byte RAW, three verified pulls,
+    median 0.775 s / 31.85 MB/s, compression disabled; checksum time excluded.
+    This is a file-transfer benchmark, not exposure-to-preview latency or proof of USB generation.
+[ ] Define a common camera-backend contract for identity, capabilities, settings,
+    capture, status, file manifest and checked download, independent of transport.
+[ ] Separate camera implementation (Camera2, Samsung Pro, future iOS AVFoundation)
+    from USB/Wi-Fi/Bluetooth connection selection. ADB remains Android-specific.
+[ ] Discover capabilities for each selected camera: actual ISO/exposure limits,
+    focus support and units, image size, RAW type, bit depth and calibration metadata.
+    Distinguish Bayer RAW from computational formats such as Apple ProRAW.
+[ ] Keep requested and measured capture settings separate; expose unsupported controls clearly.
+[ ] Recognize several links to one physical phone, with one capture queue and
+    persistent capture IDs. Validate uncertain capture status before any retry.
+[ ] Prefer proven USB bulk transfer; test simultaneous links and safe reconnection.
+    Bluetooth control, Bluetooth networking and iOS wired transport remain unverified.
+[ ] Prototype an iOS companion using AVFoundation and the common protocol;
+    query RAW/manual-control support instead of assuming Android/S10e parity.
+[ ] Validate generic Android support on a second physical model before relaxing
+    S10e safeguards; keep Samsung UI recognition restricted to verified profiles.
+[ ] Keep stacking, analysis, image viewing and target finding independent of phone model.
 
 Completed foundation
+[x] Windows control panel and local API for assistant/user operation.
+[x] Phone Link camera discovery and visual Pro/shutter recognition.
+[x] Concurrent file transfer and incremental registered JPEG preview.
+[x] Simulated integration tests; existing 10-frame JPEG preview benchmark.
+[x] Verify a new physical capture series: 10 captures, 10 DNG + 10 JPEG downloaded,
+    and 10 frames in the incremental preview through the control panel.
 [x] RAW image stacking with frame selection and star alignment.
 [x] Compare robust stacking methods and measure sharpness/noise.
 [x] Produce a cleaner viewing image while preserving the linear master.
@@ -74,3 +129,20 @@ Publication preparation
 [x] Replace fixed capture IP with an optional -Device argument.
 [x] Discover a single authorized ADB device when no argument is supplied.
 [ ] Verify the portable capture launcher with the physical S10e.
+
+Direct Camera2 / Wi-Fi work
+[x] Native Android Camera2 companion source and reproducible signed APK build.
+[x] PC Wi-Fi pairing/install window and automatic pairing-port discovery.
+[x] Direct JPEG/DNG transfer with metadata and SHA-256 verification.
+[x] Direct focus readback and focus-test path, without CrossDevice or visual clicks.
+[x] Protocol/controller tests with a simulated camera server.
+[x] Pair the physical S10e and grant the Android camera permission.
+[x] Record physical Camera2 exposure/ISO/focus limits and supported RAW session: max 100 ms, ISO 50–3200, RAW 4032x3024.
+[x] Verify real JPEG + DNG capture, transfer and metadata through Wi-Fi.
+[ ] Compare direct-camera focus results and preview latency on the actual phone.
+
+[x] Add direct Samsung Pro/Wi-Fi adapter to preserve 10-second astrophotography.
+[x] Verify physical Samsung Pro JPEG+DNG, ISO 800, 10 s, f/1.5 and SHA-256 transfer.
+[x] Read Samsung Pro focus from its Android control value, without OCR.
+[x] Set and verify Samsung Pro focus through the main app over Wi-Fi.
+[x] Verify main-app shutter, 10 s JPEG+DNG transfer and preview (25 s total).
