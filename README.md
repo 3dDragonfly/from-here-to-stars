@@ -25,6 +25,7 @@ structure visible; no stars were generated or added.*
 - Mouse-wheel zoom, drag-to-pan, scrollbars and a true 100% image view.
 - A local authenticated API for scripts and assistants using the same capture queue.
 - Coarse manual target guidance using live Android orientation, tested on a Galaxy A26.
+- A bundled offline catalogue of 119,625 stars, searchable by name, ID and constellation.
 
 The current capture adapters expect an S10e. Other Android phones and iPhone are
 **planned**, not supported yet. The separate orientation aid works on the tested
@@ -95,12 +96,23 @@ independent of the S10e capture adapter. Choose an authorized USB or paired Wi-F
 phone, install the companion if necessary, enter your observing latitude,
 longitude and altitude, then connect its sensors.
 
-Select Polaris, Vega, Sirius, Andromeda/M31 or your own ICRS/J2000 coordinates
-in degrees, and click **Brug sted og mål**. The panel calculates the target's
+Select a quick target, click **Katalog …** to search 119,625 local HYG stars
+(or M31), or enter your own ICRS/J2000 coordinates in degrees. Choose a catalogue
+result with **Brug valgt mål**, then click **Brug sted og mål** in the pointing window. The panel calculates the target's
 altitude and azimuth offline and shows how far to turn the rear camera. Android's
 geomagnetic model corrects magnetic bearing to true north using the entered
 location; the computer's current UTC clock is used for the sky calculation.
 Location and device settings stay in ignored local runtime files.
+
+The 29.4 MB read-only SQLite catalogue ships in `control/assets`, including names,
+HIP/HD/HR/Gliese identifiers, J2000 coordinates, visual magnitudes and constellation
+abbreviations. Search and sky-direction calculations work without internet;
+the phone still needs a local USB or authorized Wi-Fi connection for sensors.
+HYG-derived data is CC BY-SA 4.0: credit David Nash / Astronexus. See
+[THIRD_PARTY_DATA.txt](THIRD_PARTY_DATA.txt) for attribution, source, changes and
+rebuilding. This data licence is separate from the application source code.
+Proper-motion values are retained for later precision work but are not currently
+applied; there is no complete deep-sky catalogue or image plate-solving index yet.
 
 Keep the pointing screen open on the phone. Arrows disappear for paused or stale
 samples, an unreliable compass, and targets below the calculated horizon.

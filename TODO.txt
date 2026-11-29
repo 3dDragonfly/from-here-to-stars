@@ -109,7 +109,8 @@ Completed foundation
 [ ] Validate short clouds, long clouds, false stars and camera/controller outages.
 
 6. Build target finding and accessory controls
-[ ] Add target search, sky-coordinate lookup and fresh-image plate solving.
+[x] Add offline star name/ID search and catalogue coordinate lookup.
+[ ] Add fresh-image plate solving and precise pointing confirmation.
 [x] Show coarse sensor direction arrows and angular distance to a selected target.
 [ ] Confirm pointing with star solving and calibrate the telescope sightline.
 [ ] Add automatic targeting for mounts with suitable controllable axes.
@@ -240,3 +241,17 @@ Phone orientation / pointing aid - inspected 2026-11-29
     compass performance under magnetic interference using a star-calibrated image.
 [ ] Add plate-solving confirmation and broader device/clear-sky pointing tests.
     This first sensor aid is coarse and sends no mount commands.
+
+
+Offline star catalogue - 2026-11-29
+[x] Bundle a read-only SQLite derivative of HYG 4.1 with 119,625 stars plus M31.
+[x] Include attribution, CC BY-SA 4.0 data notice, source/version and SHA-256.
+[x] Keep a local-input, checksum-pinned database rebuild script.
+[x] Add name/HIP/HD/HR/Gliese search, constellation and visual-magnitude filters.
+[x] Select catalogue targets in Find mål and retain their identity/coordinates locally.
+[x] Verify offline catalogue search and sky calculation with socket/DNS calls blocked.
+[x] Verify actual GUI target selection, saving and restoration without any camera.
+[ ] Add a broader deep-sky catalogue and optional plate-solving index packages.
+[ ] Apply proper motion and validate precision once star-based calibration exists.
+    The current fixed-star data supports coarse guidance; it does not predict
+    moving Solar System objects or establish star identities in an image.

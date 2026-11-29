@@ -232,8 +232,9 @@ med sensorer; det giver endnu ikke adgang til dens kameraoptagelse.
    gemmes kun lokalt i `runtime/pointing.json`; appen henter ikke GPS automatisk.
 4. Tryk **Forbind sensorer**. Telefonen åbner en separat pejleskærm uden kamera.
    Hold skærmen åben; forbindelseshandlingen kræver, at kameraets opgavekø er ledig.
-5. Vælg Polaris, Vega, Sirius, Andromeda/M31 eller **Egne koordinater** (ICRS/J2000,
-   RA og deklination i grader). Tryk **Brug sted og mål** efter ændringer.
+5. Vælg et hurtigt mål, **Katalog …** eller **Egne koordinater** (ICRS/J2000,
+   RA og deklination i grader). I kataloget vælges resultatet med **Brug valgt mål**.
+   Tryk **Brug sted og mål** i pejlevinduet efter ændringer.
 6. Drej bagkameraet efter pilene. Retning måles fra sand nord med uret;
    højde måles over horisonten. Pitch og roll viser Androids telefonakser.
 
@@ -252,3 +253,29 @@ Stjernebaseret kalibrering, plate solving og motorstyring er kommende arbejde.
 Fysisk kontrol 29. november 2026 på A26: levende målinger, kompasstatus 3/3,
 sand-nord-korrektion og pause/genoptagelse. Ingen kameraudløsninger. Vinduet er
 afprøvet gennem de faktiske knapper; geometrien og gamle målinger testes separat.
+
+
+## Lokalt stjernekatalog
+
+**Find mål … → Katalog …** søger i 119.625 stjerner fra HYG 4.1. Andromeda/M31
+fra den tidligere målliste er også med. Katalogvinduet kan bruges uden en tilsluttet
+telefon. Søg eksempelvis **Nordstjernen**, **Vega**, **HIP11767** eller **HD 48915**;
+filtrér på stjernebilledets trebogstavkode, f.eks. **Dra**, og eventuelt maksimal
+visuel størrelsesklasse. Lavere mag.-tal betyder lysere stjerner. M31 har ikke en
+mag.-værdi i dette katalog og medtages derfor ikke ved et aktivt mag.-filter.
+
+Databasen følger med appen i `control/assets/star_catalog.sqlite3` og fylder
+29,4 MB. Den åbnes kun til læsning. Søgning henter ingen data fra nettet og
+falder ikke tilbage til en online tjeneste, hvis en fil mangler. Udvalgte
+katalogmål og koordinater gemmes lokalt og genåbnes ved næste start.
+
+Positionerne er J2000.0, med RA konverteret fra timer til grader. Egenbevægelse
+er gemt men anvendes endnu ikke i den grove pejling. HYG-data og den afledte
+database er CC BY-SA 4.0, krediteret David Nash / Astronexus; kildeversion,
+kontrolsummer, ændringer og genbygning findes i `THIRD_PARTY_DATA.txt` og
+`control/assets/star_catalog.json`. Det er ikke et komplet katalog over galakser,
+kometer eller planeter, og det indeholder endnu ikke et plate-solving-indeks.
+
+Databasen, navne/ID-søgning, time→grad-konvertering, læsebeskyttelse og GUI-valg
+med genåbning testes i `tests/test_star_catalog.py`. Et særskilt forsøg blokerer
+netværk og DNS under både søgning og beregning af målretning.

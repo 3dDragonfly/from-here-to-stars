@@ -1,0 +1,14 @@
+{
+  "schema_version": "1",
+  "source": "HYG 4.1 / David Nash, Astronexus",
+  "source_url": "https://raw.githubusercontent.com/astronexus/HYG-Database/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/hyg/CURRENT/hygdata_v41.csv",
+  "source_sha256": "d9f69fd86bbf90a4e4d52b4c5c53eacfa6dfc0bfdef85bfd94f095e0bebe4ebd",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "epoch": "J2000.0",
+  "star_count": "119625",
+  "object_count": "119626",
+  "extra_objects": "M31: pre-existing Astropy/SIMBAD coarse target",
+  "database_sha256": "a9f3dd309ed7330cced85ac2787b21d742b3e8a283ed644c624a63e0250bf6d7",
+  "database_bytes": 29429760
+}

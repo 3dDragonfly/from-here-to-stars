@@ -23,7 +23,14 @@ def show_pointing(root,controller):
     longitude=tk.StringVar(value=str(location.get('longitude','')))
     height=tk.StringVar(value=str(location.get('altitude_m',0)))
     target_name=tk.StringVar(value=saved.get('target','Polaris / Nordstjernen'))
-    if target_name.get() not in (*TARGETS,'Egne koordinater'):target_name.set('Polaris / Nordstjernen')
+    catalog_selection=[None]
+    if saved.get('catalog_id'):
+        from star_catalog import StarCatalog
+        try:catalog_selection[0]=StarCatalog().get(saved['catalog_id'])
+        except (RuntimeError,OSError):pass
+    if catalog_selection[0]:
+        item=catalog_selection[0];target_name.set(item['label']);saved['ra_deg']=item['ra_deg'];saved['dec_deg']=item['dec_deg']
+    elif target_name.get() not in (*TARGETS,'Egne koordinater'):target_name.set('Polaris / Nordstjernen')
     initial=TARGETS.get(target_name.get(),(saved.get('ra_deg',0),saved.get('dec_deg',0)))
     ra=tk.StringVar(value=str(initial[0]));dec=tk.StringVar(value=str(initial[1]))
     device=tk.StringVar();devices={};connected_info=[None];latest=[None];working=[False]
@@ -46,14 +53,27 @@ def show_pointing(root,controller):
         ttk.Label(site,text=text).pack(side='left',padx=(0,5));ttk.Entry(site,textvariable=var,width=width).pack(side='left',padx=(0,14))
     targets=ttk.Frame(panel);targets.pack(fill='x',pady=10)
     ttk.Label(targets,text='Mål').pack(side='left',padx=(0,8))
-    target_choice=ttk.Combobox(targets,textvariable=target_name,values=tuple(TARGETS)+('Egne koordinater',),state='readonly',width=24);target_choice.pack(side='left',padx=(0,12))
+    target_choice=ttk.Combobox(targets,textvariable=target_name,values=tuple(TARGETS)+((target_name.get(),) if catalog_selection[0] else ())+('Egne koordinater',),state='readonly',width=24);target_choice.pack(side='left',padx=(0,12))
     ttk.Label(targets,text='RA °').pack(side='left',padx=(0,4));ra_entry=ttk.Entry(targets,textvariable=ra,width=11);ra_entry.pack(side='left',padx=(0,10))
     ttk.Label(targets,text='Dec °').pack(side='left',padx=(0,4));dec_entry=ttk.Entry(targets,textvariable=dec,width=11);dec_entry.pack(side='left')
     def choose_target(event=None):
         named=target_name.get() in TARGETS
+        if catalog_selection[0] and target_name.get()!=catalog_selection[0]['label']:catalog_selection[0]=None
         if named:ra.set(str(TARGETS[target_name.get()][0]));dec.set(str(TARGETS[target_name.get()][1]))
-        for entry in (ra_entry,dec_entry):entry.configure(state='readonly' if named else 'normal')
+        for entry in (ra_entry,dec_entry):entry.configure(state='readonly' if named or catalog_selection[0] else 'normal')
     target_choice.bind('<<ComboboxSelected>>',choose_target);choose_target()
+    catalog_window=[None]
+    def open_catalog():
+        if catalog_window[0] is not None and catalog_window[0].winfo_exists():catalog_window[0].lift();return
+        def selected(item):
+            catalog_selection[0]=item;target_name.set(item['label']);ra.set(str(item['ra_deg']));dec.set(str(item['dec_deg']))
+            target_choice.configure(values=tuple(TARGETS)+(item['label'], 'Egne koordinater'));choose_target()
+            info.set('Mål valgt fra det lokale katalog. Tryk Brug sted og mål.')
+        try:
+            from catalog_dialog import show_catalog
+            catalog_window[0]=show_catalog(dialog,selected)
+        except Exception as exc:info.set('Kataloget kunne ikke åbnes: '+str(exc))
+    ttk.Button(targets,text='Katalog …',command=open_catalog).pack(side='left',padx=(10,0))
     apply=ttk.Frame(panel);apply.pack(fill='x',pady=(0,12))
     button(apply,'Brug sted og mål',lambda:request('settings'))
     ttk.Label(apply,text='Nord = 0° · øst = 90° · negativ højde = under horisonten',foreground='#9fb1c7').pack(side='left',padx=8)
@@ -74,7 +94,7 @@ def show_pointing(root,controller):
         loc=location_values(float(latitude.get().replace(',','.')),float(longitude.get().replace(',','.')),float(height.get().replace(',','.')))
         r,d=float(ra.get().replace(',','.')),float(dec.get().replace(',','.'))
         if not 0<=r<360 or not -90<=d<=90:raise ValueError('Kontrollér RA og deklination')
-        return {'place':place.get(),'location':loc,'target':target_name.get(),'ra_deg':r,'dec_deg':d,'device':devices.get(device.get(),saved.get('device',''))}
+        return {'place':place.get(),'location':loc,'target':target_name.get(),'ra_deg':r,'dec_deg':d,'device':devices.get(device.get(),saved.get('device','')),'catalog_id':catalog_selection[0]['id'] if catalog_selection[0] else None}
     def request(action):
         try:
             if working[0]:raise RuntimeError('Vent til den aktuelle forbindelseshandling er færdig')

@@ -1,0 +1,34 @@
+Bundled astronomical data
+==========================
+
+control/assets/star_catalog.sqlite3 is an adapted HYG Database 4.1 dataset.
+Author/credit: David Nash, Astronexus (https://www.astronexus.com/).
+Source: https://github.com/astronexus/HYG-Database
+Pinned source commit: c7f7f883fe678cc7680169a50ccd7dcc49b060ce
+File: hyg/CURRENT/hygdata_v41.csv
+Source SHA-256: d9f69fd86bbf90a4e4d52b4c5c53eacfa6dfc0bfdef85bfd94f095e0bebe4ebd
+
+The HYG-derived database is licensed under Creative Commons
+Attribution-ShareAlike 4.0 International (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/
+Legal terms: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+Upstream licence: https://github.com/astronexus/HYG-Database/blob/main/LICENSE
+
+Changes: converted CSV to SQLite; omitted the Sun; selected position, magnitude,
+constellation, spectrum, proper-motion and identifier/name fields; converted RA
+from hours to degrees; added search keys, display labels and the Nordstjernen
+alias. Coordinates are epoch/equinox J2000.0. Proper motions are retained but
+not applied by the current coarse pointing mode. No uniform magnitude-completeness
+or image-identification accuracy is claimed. The original CSV remains available
+from the source URL and can reproduce the adapted database using:
+
+python -B control/build_star_catalog.py path/to/hygdata_v41.csv
+
+The one additional target M31 retains the previous app coordinates, also used in
+Astropy's SkyCoord documentation example. It is a galaxy, not a star.
+https://docs.astropy.org/en/stable/coordinates/skycoord.html
+
+The accompanying star_catalog.json records source/version/count/checksum.
+Redistributors of the adapted data must preserve attribution, indicate changes
+and follow CC BY-SA 4.0. This data licence does not supply a licence for the
+application's source code, which still has no project-wide licence selected.
