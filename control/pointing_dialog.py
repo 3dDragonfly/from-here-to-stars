@@ -1,0 +1,160 @@
+"""Manual coarse star pointing, independent of the camera capture queue."""
+import json,queue,threading,time
+from pathlib import Path
+from datetime import datetime,timezone
+from pointing import PointingLink,TARGETS,location_values,target_altaz,guidance
+from direct_phone import atomic_json
+
+
+def show_pointing(root,controller):
+    import tkinter as tk
+    from tkinter import ttk
+    dialog=tk.Toplevel(root);dialog.title('Find mål — From Here to Stars');dialog.geometry('920x760');dialog.minsize(850,710)
+    dialog.configure(bg='#152238')
+    panel=ttk.Frame(dialog,padding=18);panel.pack(fill='both',expand=True)
+    ttk.Label(panel,text='Find et stjernemål',font=('Segoe UI Semibold',18)).pack(anchor='w')
+    ttk.Label(panel,text='Grov sensorpejling for telefonens bagkamera. Hold pejleappen åben på telefonen.\nStjernemåling og kalibrering mod teleskopet skal bruges til præcis indstilling.',wraplength=850,foreground='#9fb1c7').pack(anchor='w',pady=(6,12))
+    path=controller.runtime/'pointing.json'
+    try:saved=json.loads(path.read_text(encoding='utf-8'))
+    except (OSError,ValueError):saved={}
+    location=saved.get('location') or {}
+    place=tk.StringVar(value=saved.get('place','Observatørsted'))
+    latitude=tk.StringVar(value=str(location.get('latitude','')))
+    longitude=tk.StringVar(value=str(location.get('longitude','')))
+    height=tk.StringVar(value=str(location.get('altitude_m',0)))
+    target_name=tk.StringVar(value=saved.get('target','Polaris / Nordstjernen'))
+    if target_name.get() not in (*TARGETS,'Egne koordinater'):target_name.set('Polaris / Nordstjernen')
+    initial=TARGETS.get(target_name.get(),(saved.get('ra_deg',0),saved.get('dec_deg',0)))
+    ra=tk.StringVar(value=str(initial[0]));dec=tk.StringVar(value=str(initial[1]))
+    device=tk.StringVar();devices={};connected_info=[None];latest=[None];working=[False]
+    events=queue.Queue();actions=queue.Queue();stop=threading.Event();buttons=[]
+    info=tk.StringVar(value='Vælg en godkendt telefon til sensordata. Kameraets modelbegrænsning ændres ikke.')
+    row=ttk.Frame(panel);row.pack(fill='x')
+    ttk.Label(row,text='Sensor-telefon').pack(side='left',padx=(0,8))
+    chooser=ttk.Combobox(row,textvariable=device,state='readonly',width=43);chooser.pack(side='left',padx=(0,8))
+    def button(parent,label,action):
+        b=ttk.Button(parent,text=label,command=action);b.pack(side='left',padx=(0,6));buttons.append(b);return b
+    button(row,'Find enheder',lambda:request('devices'))
+    row2=ttk.Frame(panel);row2.pack(fill='x',pady=(8,12))
+    button(row2,'Installer sensordel',lambda:request('install'))
+    button(row2,'Forbind sensorer',lambda:request('connect'))
+    ttk.Label(row2,text='USB eller en allerede godkendt Wi-Fi-forbindelse',foreground='#9fb1c7').pack(side='left',padx=6)
+    ttk.Separator(panel).pack(fill='x',pady=6)
+    ttk.Label(panel,textvariable=place,font=('Segoe UI Semibold',11)).pack(anchor='w',pady=(4,8))
+    site=ttk.Frame(panel);site.pack(fill='x')
+    for text,var,width in [('Breddegrad',latitude,11),('Længdegrad',longitude,11),('Højde (m)',height,7)]:
+        ttk.Label(site,text=text).pack(side='left',padx=(0,5));ttk.Entry(site,textvariable=var,width=width).pack(side='left',padx=(0,14))
+    targets=ttk.Frame(panel);targets.pack(fill='x',pady=10)
+    ttk.Label(targets,text='Mål').pack(side='left',padx=(0,8))
+    target_choice=ttk.Combobox(targets,textvariable=target_name,values=tuple(TARGETS)+('Egne koordinater',),state='readonly',width=24);target_choice.pack(side='left',padx=(0,12))
+    ttk.Label(targets,text='RA °').pack(side='left',padx=(0,4));ra_entry=ttk.Entry(targets,textvariable=ra,width=11);ra_entry.pack(side='left',padx=(0,10))
+    ttk.Label(targets,text='Dec °').pack(side='left',padx=(0,4));dec_entry=ttk.Entry(targets,textvariable=dec,width=11);dec_entry.pack(side='left')
+    def choose_target(event=None):
+        named=target_name.get() in TARGETS
+        if named:ra.set(str(TARGETS[target_name.get()][0]));dec.set(str(TARGETS[target_name.get()][1]))
+        for entry in (ra_entry,dec_entry):entry.configure(state='readonly' if named else 'normal')
+    target_choice.bind('<<ComboboxSelected>>',choose_target);choose_target()
+    apply=ttk.Frame(panel);apply.pack(fill='x',pady=(0,12))
+    button(apply,'Brug sted og mål',lambda:request('settings'))
+    ttk.Label(apply,text='Nord = 0° · øst = 90° · negativ højde = under horisonten',foreground='#9fb1c7').pack(side='left',padx=8)
+    target_text=tk.StringVar(value='Målpositionen beregnes, når sensorerne er forbundet.')
+    sensor_text=tk.StringVar(value='Ingen aktuelle sensordata')
+    horizontal=tk.StringVar(value='—');vertical=tk.StringVar(value='—');distance=tk.StringVar(value='')
+    ttk.Label(panel,textvariable=target_text,wraplength=850,font=('Segoe UI Semibold',12)).pack(anchor='w',pady=5)
+    ttk.Label(panel,textvariable=sensor_text,wraplength=850).pack(anchor='w',pady=5)
+    ttk.Label(panel,textvariable=horizontal,font=('Segoe UI Semibold',26),foreground='#7ed8c1').pack(anchor='center',pady=(20,4))
+    ttk.Label(panel,textvariable=vertical,font=('Segoe UI Semibold',26),foreground='#7ed8c1').pack(anchor='center',pady=4)
+    ttk.Label(panel,textvariable=distance,foreground='#9fb1c7').pack(anchor='center',pady=8)
+    ttk.Label(panel,textvariable=info,wraplength=850).pack(anchor='w',pady=10)
+    bottom=ttk.Frame(panel);bottom.pack(side='bottom',fill='x')
+    ttk.Label(bottom,text='Sensormålinger er ikke en stjernekalibreret sigtelinje.',foreground='#9fb1c7').pack(side='left')
+    ttk.Button(bottom,text='Luk',command=lambda:close()).pack(side='right')
+
+    def config_values():
+        loc=location_values(float(latitude.get().replace(',','.')),float(longitude.get().replace(',','.')),float(height.get().replace(',','.')))
+        r,d=float(ra.get().replace(',','.')),float(dec.get().replace(',','.'))
+        if not 0<=r<360 or not -90<=d<=90:raise ValueError('Kontrollér RA og deklination')
+        return {'place':place.get(),'location':loc,'target':target_name.get(),'ra_deg':r,'dec_deg':d,'device':devices.get(device.get(),saved.get('device',''))}
+    def request(action):
+        try:
+            if working[0]:raise RuntimeError('Vent til den aktuelle forbindelseshandling er færdig')
+            if action=='devices':
+                actions.put((action,None));working[0]=True;return
+            config=config_values()
+            if action in ('connect','install'):
+                if controller.snapshot()['busy']:raise RuntimeError('Afslut den aktive kameraopgave før sensortilstanden åbnes')
+                if not config['device']:raise ValueError('Vælg en godkendt telefon')
+            atomic_json(path,config);actions.put((action,config));working[0]=True
+            info.set('Arbejder…')
+        except (ValueError,RuntimeError) as exc:info.set(str(exc))
+
+    def work():
+        link=None;config=None
+        try:
+            while not stop.is_set():
+                try:action,payload=actions.get(timeout=.35)
+                except queue.Empty:action=None
+                if action:
+                    try:
+                        if action=='devices':events.put(('devices',PointingLink.devices(controller.profile.get('adb_path'))))
+                        elif action in ('connect','install'):
+                            if link:link.close()
+                            link=PointingLink(controller.runtime,payload['device'],controller.profile.get('adb_path'))
+                            if action=='install':link.install()
+                            model=link.connect(payload['location']);config=payload;events.put(('connected',model))
+                        elif action=='settings':
+                            config=payload
+                            if link:link.set_location(payload['location'])
+                            events.put(('message','Sted og mål er gemt'))
+                    except Exception as exc:
+                        if link:link.close();link=None
+                        events.put(('error',str(exc)))
+                    finally:events.put(('idle',None))
+                if link and config:
+                    try:
+                        received=time.monotonic();sample=link.sample()
+                        target=target_altaz(config['ra_deg'],config['dec_deg'],config['location'])
+                        events.put(('frame',{'sample':sample,'target':target,'received':received,'name':config['target'],'model':link.info['model']}))
+                    except Exception as exc:
+                        events.put(('error','Sensorforbindelse afbrudt: '+str(exc)));link.close();link=None
+        finally:
+            if link:link.close()
+    def update():
+        if not dialog.winfo_exists():return
+        try:
+            while True:
+                kind,value=events.get_nowait()
+                if kind=='devices':
+                    devices.clear()
+                    for item in value:devices[f'{item["model"]} · {item["transport"]} · {item["device"]}']=item['device']
+                    chooser.configure(values=tuple(devices))
+                    previous=next((label for label,key in devices.items() if key==saved.get('device')),None)
+                    if previous:device.set(previous)
+                    elif len(devices)==1:device.set(next(iter(devices)))
+                    elif device.get() not in devices:device.set('')
+                    info.set('Vælg en telefon og tryk Forbind sensorer' if devices else 'Ingen godkendte telefoner fundet')
+                elif kind=='connected':connected_info[0]=value;info.set('Forbundet til '+value['model']+' · venter på aktuelle målinger')
+                elif kind=='frame':latest[0]=value
+                elif kind=='message':info.set(value)
+                elif kind=='error':
+                    latest[0]=None;horizontal.set('—');vertical.set('—');distance.set('');sensor_text.set('Ingen aktuelle sensordata');info.set(value)
+                elif kind=='idle':working[0]=False
+        except queue.Empty:pass
+        if latest[0]:
+            frame=latest[0];sample=frame['sample'];target=frame['target']
+            extra=max(0,(time.monotonic()-frame['received'])*1000)
+            direction=guidance(sample,target,extra)
+            target_text.set(f'{frame["name"]}: retning {target["azimuth_deg"]:.1f}° · højde {target["altitude_deg"]:.1f}° · UTC {target["utc"][11:19]}')
+            if direction['usable']:
+                sensor_text.set(f'{frame["model"]} bagkamera: {sample["back_azimuth_true_deg"]:.1f}° mod sand nord · højde {sample["back_altitude_deg"]:.1f}°\nPitch {sample["pitch_deg"]:.1f}° · roll {sample["roll_deg"]:.1f}° · alder {sample["age_ms"]+extra:.0f} ms · kompasstatus {sample["accuracy"]}/3')
+                horizontal.set(direction['horizontal']);vertical.set(direction['vertical']);distance.set(f'Vinkelafstand til målet: {direction["separation_deg"]:.1f}°');info.set(direction['message'])
+            else:
+                horizontal.set('—');vertical.set('—');distance.set('');sensor_text.set('Ingen gyldig retningsvisning');info.set(direction['message'])
+        for b in buttons:b.configure(state='disabled' if working[0] else 'normal')
+        dialog.after(100,update)
+    def close():stop.set();dialog.destroy()
+    dialog.protocol('WM_DELETE_WINDOW',close)
+    dialog.bind('<Destroy>',lambda e:stop.set() if e.widget is dialog else None)
+    threading.Thread(target=work,daemon=True).start()
+    actions.put(('devices',None));working[0]=True;update()
+    return dialog

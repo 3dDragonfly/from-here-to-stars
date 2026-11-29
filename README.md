@@ -24,9 +24,11 @@ structure visible; no stars were generated or added.*
 - Quality-weighted MAD and Winsorized integration, preserving linear masters.
 - Mouse-wheel zoom, drag-to-pan, scrollbars and a true 100% image view.
 - A local authenticated API for scripts and assistants using the same capture queue.
+- Coarse manual target guidance using live Android orientation, tested on a Galaxy A26.
 
 The current capture adapters expect an S10e. Other Android phones and iPhone are
-**planned**, not supported yet. Bluetooth camera control, automatic connection
+**planned**, not supported yet. The separate orientation aid works on the tested
+A26; this does not enable A26 image capture. Bluetooth camera control, automatic connection
 failover, mount control and prediction through clouds are also planned. Full RAW
 live stacking is not implemented; the current live preview uses reduced JPEGs.
 
@@ -85,6 +87,32 @@ Images, logs and temporary processing files stay under the project's `runtime`
 directory. For the development setup the complete workspace is on F:.
 See [control/README.md](control/README.md) for focus, API and legacy Phone Link details.
 
+## Point toward a target
+
+Open **Find mål …** (Find target) in the main panel. The orientation aid uses a
+separate foreground sensor screen in the locally built Android companion,
+independent of the S10e capture adapter. Choose an authorized USB or paired Wi-Fi
+phone, install the companion if necessary, enter your observing latitude,
+longitude and altitude, then connect its sensors.
+
+Select Polaris, Vega, Sirius, Andromeda/M31 or your own ICRS/J2000 coordinates
+in degrees, and click **Brug sted og mål**. The panel calculates the target's
+altitude and azimuth offline and shows how far to turn the rear camera. Android's
+geomagnetic model corrects magnetic bearing to true north using the entered
+location; the computer's current UTC clock is used for the sky calculation.
+Location and device settings stay in ignored local runtime files.
+
+Keep the pointing screen open on the phone. Arrows disappear for paused or stale
+samples, an unreliable compass, and targets below the calculated horizon.
+This is coarse sensor guidance, not a calibrated telescope sightline. Nearby
+metal and magnetic interference can still produce incorrect headings. There is
+no plate solving, image-based pointing confirmation or mount movement yet.
+
+Physically verified on **Galaxy A26 SM-A266B / Android 17**: fresh rotation-vector
+samples, pitch/roll, rear-camera direction and pause/resume handling. No images
+were captured in this sensor test. The geometry and GUI are also covered by
+`tests/test_pointing.py`. See [the control guide](control/README.md#find-mål-med-telefonens-sensorer).
+
 ## Stack an existing RAW series
 
 Choose **Fuld RAW-stack …** in the panel, or use a local folder containing DNGs:
@@ -110,7 +138,7 @@ supported. A missing feature should not make the entire phone unusable.
 
 Next priorities are broader Android testing, connection recovery, image-quality
 feedback and clear-sky focus/stacking validation. Later goals include Raspberry Pi
-processing, target finding, mount control and tracking through cloud gaps.
+processing, plate-solved target finding, mount control and tracking through cloud gaps.
 
 An iPhone companion would use AVFoundation and the shared protocol. iOS work is
 planned and welcomes contributors with Apple development/testing access. No

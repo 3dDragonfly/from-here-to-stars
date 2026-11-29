@@ -323,6 +323,13 @@ def desktop(controller):
             connection_window[0].lift();return
         from connection_dialog import show_connection
         connection_window[0]=show_connection(root,controller)
+    pointing_window=[None]
+    def show_target_finder():
+        if pointing_window[0] is not None and pointing_window[0].winfo_exists():
+            pointing_window[0].lift();return
+        from pointing_dialog import show_pointing
+        pointing_window[0]=show_pointing(root,controller)
+    ttk.Button(head,text='Find mål …',command=show_target_finder).place(relx=1,x=-250,y=18,anchor='ne')
     ttk.Button(head,text='Forbindelse …',command=show_direct_connection).place(relx=1,x=-120,y=18,anchor='ne')
     ttk.Button(head,text='Fokus …',command=show_focus).place(relx=1,x=-18,y=18,anchor='ne')
 

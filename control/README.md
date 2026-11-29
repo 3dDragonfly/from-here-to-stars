@@ -217,3 +217,38 @@ Fysisk afprøvet 29. november 2026 med både USB og Wi-Fi tilgængelige: Samsung
 via USB, én udløser, én JPEG og én DNG, ISO 800, 10 s, f/1,5. Hele optagejobbet tog
 24,9 s inklusive kontrol af kamera, eksponering og overførsel; lokale SHA-256-værdier
 blev genkontrolleret. Den separate filoverførselstest målte cirka 32 MB/s.
+
+
+## Find mål med telefonens sensorer
+
+**Find mål …** åbner grov målsøgning uden at tage billeder. Det separate
+sensorvalg tillader en anden Android-model end kameraets S10e. A26 er afprøvet
+med sensorer; det giver endnu ikke adgang til dens kameraoptagelse.
+
+1. Byg den opdaterede Android-app som beskrevet i [Android-vejledningen](../android/README.md).
+2. Tilslut og godkend USB eller Wi-Fi/ADB. Tryk **Find enheder**, vælg telefonen
+   og brug **Installer sensordel**, hvis companion-appen ikke allerede er opdateret.
+3. Indtast stedets breddegrad, længdegrad og højde i meter. Placering og telefonvalg
+   gemmes kun lokalt i `runtime/pointing.json`; appen henter ikke GPS automatisk.
+4. Tryk **Forbind sensorer**. Telefonen åbner en separat pejleskærm uden kamera.
+   Hold skærmen åben; forbindelseshandlingen kræver, at kameraets opgavekø er ledig.
+5. Vælg Polaris, Vega, Sirius, Andromeda/M31 eller **Egne koordinater** (ICRS/J2000,
+   RA og deklination i grader). Tryk **Brug sted og mål** efter ændringer.
+6. Drej bagkameraet efter pilene. Retning måles fra sand nord med uret;
+   højde måles over horisonten. Pitch og roll viser Androids telefonakser.
+
+Astropy beregner geometrisk målretning offline med medfølgende jordrotationsdata;
+luftens refraktion er ikke medregnet. Kontrollér pc'ens dato og ur. Androids
+geomagnetiske model bruger det indtastede sted og telefonens ur til deklination.
+Ingen internetforbindelse kræves efter installation og eventuel ADB-parring.
+
+Målingens alder inkluderer den målte forespørgselstid og ventetid på pc'en.
+Pile skjules efter 1,5 sekund, hvis telefonappen er i baggrunden, ved upålidelig
+kompasstatus eller mål under den beregnede horisont. Nær lodret mærkes vandret
+retning som usikker. Et kompas kan stadig være påvirket af metal uden at melde
+fejl. Retningen er bagkameraets nominelle -Z-akse, ikke en kalibreret teleskopakse.
+Stjernebaseret kalibrering, plate solving og motorstyring er kommende arbejde.
+
+Fysisk kontrol 29. november 2026 på A26: levende målinger, kompasstatus 3/3,
+sand-nord-korrektion og pause/genoptagelse. Ingen kameraudløsninger. Vinduet er
+afprøvet gennem de faktiske knapper; geometrien og gamle målinger testes separat.

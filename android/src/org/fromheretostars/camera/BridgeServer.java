@@ -10,18 +10,22 @@ import org.json.*;
 
 final class BridgeServer implements AutoCloseable {
     interface PreviewSource{byte[] bytes() throws Exception;}
+    interface PointingSource{JSONObject info();JSONObject sample();JSONObject locate(JSONObject body) throws Exception;}
     private final byte[] authorization;
     private final CameraEngine camera;
     private final PreviewSource preview;
+    private final PointingSource pointing;
+    private final int port;
     private final ExecutorService workers=Executors.newFixedThreadPool(4);
     private volatile boolean running=true;
     private ServerSocket server;
-    BridgeServer(String token,CameraEngine camera,PreviewSource preview){this.authorization=("Bearer "+token).getBytes(StandardCharsets.UTF_8);this.camera=camera;this.preview=preview;}
+    BridgeServer(String token,CameraEngine camera,PreviewSource preview){this.authorization=("Bearer "+token).getBytes(StandardCharsets.UTF_8);this.camera=camera;this.preview=preview;this.pointing=null;this.port=8787;}
+    BridgeServer(String token,PointingSource source){this.authorization=("Bearer "+token).getBytes(StandardCharsets.UTF_8);this.camera=null;this.preview=null;this.pointing=source;this.port=8788;}
     void start() throws IOException {
         // ADB forwards this loopback socket over its authenticated USB/TLS link.
         // No camera or file service is exposed directly on the Wi-Fi network.
-        server=new ServerSocket();server.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),8787));
-        new Thread(()->{while(running){try{Socket socket=server.accept();workers.submit(()->serve(socket));}catch(Exception e){if(running)camera.notice("Connection error: "+e.getMessage());}}},"astrocam-http").start();
+        server=new ServerSocket();server.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),port));
+        new Thread(()->{while(running){try{Socket socket=server.accept();workers.submit(()->serve(socket));}catch(Exception e){if(running&&camera!=null)camera.notice("Connection error: "+e.getMessage());}}},"astrocam-http").start();
     }
     private static String line(InputStream in) throws IOException {
         ByteArrayOutputStream out=new ByteArrayOutputStream();int b;
@@ -43,7 +47,13 @@ final class BridgeServer implements AutoCloseable {
                 int length=Integer.parseInt(headers.getOrDefault("content-length","0"));if(length<0||length>16384)throw new IllegalArgumentException("Body too large");
                 byte[] bytes=new byte[length];int offset=0;while(offset<length){int n=in.read(bytes,offset,length-offset);if(n<0)throw new EOFException();offset+=n;}
                 JSONObject body=length==0?new JSONObject():new JSONObject(new String(bytes,StandardCharsets.UTF_8));
-                if(method.equals("GET")&&path.equals("/v1/info"))json(out,200,camera.info());
+                if(pointing!=null){
+                    if(method.equals("GET")&&path.equals("/v1/info"))json(out,200,pointing.info());
+                    else if(method.equals("GET")&&path.equals("/v1/pointing"))json(out,200,pointing.sample());
+                    else if(method.equals("POST")&&path.equals("/v1/location")){requireJson(headers);json(out,200,pointing.locate(body));}
+                    else json(out,404,Json.object("error","Not found"));
+                }
+                else if(method.equals("GET")&&path.equals("/v1/info"))json(out,200,camera.info());
                 else if(method.equals("GET")&&path.equals("/v1/status"))json(out,200,camera.status());
                 else if(method.equals("GET")&&path.equals("/v1/preview"))binary(out,200,"image/jpeg",preview.bytes());
                 else if(method.equals("POST")&&path.equals("/v1/settings")){requireJson(headers);json(out,200,camera.configure(body));}

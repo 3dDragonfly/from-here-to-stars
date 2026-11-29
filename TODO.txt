@@ -110,7 +110,8 @@ Completed foundation
 
 6. Build target finding and accessory controls
 [ ] Add target search, sky-coordinate lookup and fresh-image plate solving.
-[ ] Show manual direction arrows and angular distance to the selected target.
+[x] Show coarse sensor direction arrows and angular distance to a selected target.
+[ ] Confirm pointing with star solving and calibrate the telescope sightline.
 [ ] Add automatic targeting for mounts with suitable controllable axes.
 [ ] Recheck the target after movement and report any remaining manual adjustment.
 [ ] Map supported spare motor channels to focuser and optional camera rotator.
@@ -159,3 +160,83 @@ USB connection controls - 2026-11-29
     one JPEG + one DNG, ISO 800, 10 s, f/1.5, 24.9 s total, local SHA-256 verified.
 [ ] Test physical cable loss and recovery without duplicate exposures.
 [ ] Add explicit cross-transport device identity binding before unattended failover.
+
+
+Second Android capability inspection - 2026-11-29
+[x] Authorize and identify Galaxy A26 SM-A266B over USB; Android 17 / SDK 37.
+[x] Read public-camera HAL metadata without installing an app or capturing images.
+    Public cameras 0-3 advertise LIMITED, without RAW or MANUAL_SENSOR capability.
+    Camera 0 reports f/1.8, pixel array 4080x3060, sensitivity 25-3200 and sensor
+    exposure range 18.7 us-250 ms. Reported ranges do not prove manual control.
+[ ] Implement and physically validate the processed-image/JPEG baseline on A26.
+[ ] Query manual-focus support through the actual camera app API before enabling it.
+[ ] Inspect Samsung-native Pro options separately; vendor exposure tags are not
+    evidence that standard Camera2 can use those settings.
+    S10e-specific capture safeguards remain in place; A26 capture is not yet supported.
+
+
+Multiple phones and staggered meteor exposures - proposed 2026-11-29
+[ ] Add explicit selection/identity for multiple phones, separate capture queues,
+    settings and storage per phone, with bounded shared processing resources.
+[ ] Add a staggered-capture schedule for several cameras covering the same sky field.
+    Space starts using measured whole capture cycles (exposure plus unavailable time),
+    rather than assuming saving/readout/transfer takes zero time.
+    Three identical 10 s exposures with a 15 s cycle can start 5 s apart.
+[ ] Record requested and actual exposure times, device clock offsets and missed starts.
+    Display estimated exposure coverage/gaps; do not guarantee gap-free coverage
+    unless the measured timing and number of cameras can sustain it.
+[ ] Validate timing with synthetic events or an indoor moving light before sky tests.
+[ ] Add meteor candidate detection across timestamped frames, preserving originals.
+    Keep per-camera stacks/calibration separate; spacing phones does not create
+    an optical interferometer from ordinary recorded images.
+    This is planned work; multi-phone capture and a meteor mode are not implemented.
+
+
+Moving-object observations - proposed 2026-11-29
+[ ] Extend timestamped event detection to meteor, satellite and aircraft candidates.
+[ ] Associate detections across frames and draw per-object paths, direction and
+    apparent angular speed after plate calibration; retain confidence and gaps.
+[ ] Add short-exposure/video observation profiles where each camera supports them.
+    Long integrated trails do not reveal every intermediate position or time.
+[ ] Treat brightness/blinking patterns as classification evidence, not proof of identity.
+[ ] Support optional comparison with timestamped satellite predictions using known
+    observer position and dated orbital data; distinguish measured tracks from predictions.
+[ ] Keep on-image tracking separate from future motor-driven following, which needs
+    calibrated mount geometry and independently validated motion control.
+[ ] Test association and timing indoors/on recorded sequences before clear-sky tests.
+    Detection, identity matching and multi-phone moving-object tracking remain planned.
+
+
+Slow-moving comet/asteroid candidate search - proposed 2026-11-29
+[ ] Compare plate-calibrated image sequences over minutes/hours and repeat nights,
+    preserving original frames and actual UTC times and observer coordinates.
+[ ] Search for consistent motion relative to background stars and possible diffuse
+    appearance, with repeated detections and rejection of hot pixels/alignment artifacts.
+[ ] Run motion detection before robust star-stack rejection can discard moving targets;
+    support separate motion-aligned candidate stacks as a future analysis path.
+[ ] Cross-check dated comet/asteroid catalogues/ephemerides; an unmatched candidate
+    is not proof of a new comet. Track identification and measurement uncertainty.
+[ ] Prepare user-reviewable candidate image crops, sky positions, times and reports
+    for optional follow-up/MPC submission; do not auto-report a discovery.
+[ ] Validate sensitivity and false-positive rate on recorded/injected moving sources
+    before making discovery or magnitude-limit claims for a phone/telescope setup.
+    No comet detection, unknown-object identification or discovery reporting is implemented yet.
+Reference: https://docs.minorplanetcenter.net/mpc-ops-docs/astrometry/reporting-observations/
+
+
+Phone orientation / pointing aid - inspected 2026-11-29
+[x] Confirm A26 advertises accelerometer, gyroscope, magnetometer and rotation vector.
+[x] Read initial timestamped sensor diagnostics over USB; cached dumps alone did
+    not establish live orientation, so replace them with a foreground sensor stream.
+[x] Add a foreground SensorManager stream independent of Camera2 RAW/manual support,
+    with full-precision rotation vector, timestamps, accuracy and sensor availability.
+[x] Show pitch/roll and nominal rear-camera azimuth/altitude in Find mål in the GUI.
+[x] Correct magnetic declination using manual observer location and Android's model.
+[x] Calculate offline AltAz for Polaris, Vega, Sirius, M31 and custom ICRS/J2000.
+[x] Hide stale, paused, unreliable or below-horizon guidance; label vertical ambiguity.
+[x] Physically verify A26 live samples, true-north correction, GUI connection and
+    pause/resume handling without any photos. Geometry and GUI tests also pass.
+[ ] Calibrate the nominal -Z camera axis to actual optics/telescope and validate
+    compass performance under magnetic interference using a star-calibrated image.
+[ ] Add plate-solving confirmation and broader device/clear-sky pointing tests.
+    This first sensor aid is coarse and sends no mount commands.

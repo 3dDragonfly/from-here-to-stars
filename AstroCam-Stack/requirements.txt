@@ -11,3 +11,9 @@ imageio==2.38.2
 lazy-loader==0.6
 networkx==3.7
 packaging==26.3
+
+# Offline manual star pointing
+astropy==8.0.3
+pyerfa==2.0.1.5
+astropy-iers-data==0.2026.11.23.0.35.53
+PyYAML==6.0.4

@@ -127,3 +127,37 @@ idempotens, fejl uden ekstra udløsning, import uden ny optagelse og isolation
 fra CrossDevice. `tests/test_control.py` dækker den fælles kø og eksisterende
 funktioner. En bygget og signaturverificeret APK er ikke i sig selv bevis for
 kameraets fysiske funktioner; de skal kontrolleres på den konkrete S10e.
+
+
+## Separat pejling uden kamera
+
+Version 0.2 tilføjer `PointingActivity`, som pc'ens **Find mål …** åbner på en
+udtrykkeligt valgt Android-telefon. Den registrerer `TYPE_ROTATION_VECTOR` i
+forgrunden, sender fuldpræcisionsvektoren, pitch/roll, sensorens tidsstempel,
+målingens alder og kompasstatus. Bagkameraets nominelle -Z-akse omsættes til
+magnetisk azimut og højde. Dette er uafhængigt af Camera2 RAW/manual support og
+er fysisk afprøvet på A26 SM-A266B / Android 17; A26-kameraoptagelse understøttes
+fortsat ikke af pc'ens eksisterende kameraadaptere.
+
+Pejleskærmen åbner intet kamera, anmoder ikke om kamera-/lokationstilladelse og
+tager ingen billeder. APK'ens kameratilladelse tilhører den separate Camera2-skærm.
+Manuelt indtastet observationssted bruges af `GeomagneticField` sammen med
+telefonens ur til at rette magnetisk retning til sand nord. Ingen GPS-aflæsning
+eller internetopslag udføres. Skærmen holdes vågen under pejling.
+
+Sensorlytning stoppes i `onPause`; svar mærkes som forældede i baggrunden eller
+ved alder over 1,5 s. Pc'en tilføjer forespørgselstid og lokal ventetid og skjuler
+pile ved gamle målinger, upålideligt kompas eller mål under horisonten. Akserne er
+endnu ikke kalibreret mod optik/teleskop, og kompasstatus er ingen garanti mod
+magnetiske fejl. Der sendes ingen motorinstruktioner.
+
+Pejleserveren lytter kun på `127.0.0.1:8788` bag en separat ADB-portviderestilling
+og et separat tilfældigt token i appens private `pointing-connection.json`.
+Den tilbyder `GET /v1/info`, `GET /v1/pointing` og `POST /v1/location`; kameraruter
+findes ikke på denne server. Pc-tokenet gemmes kun i ignoreret `runtime`.
+Camera2-serveren beholder sin eksisterende port 8787 og protokol.
+
+Referencer: [Android position sensors](https://developer.android.com/develop/sensors-and-location/sensors/sensors_position),
+[SensorManager coordinate system](https://developer.android.com/reference/android/hardware/SensorManager),
+[GeomagneticField](https://developer.android.com/reference/android/hardware/GeomagneticField),
+[Astropy AltAz](https://docs.astropy.org/en/stable/api/astropy.coordinates.AltAz.html).
