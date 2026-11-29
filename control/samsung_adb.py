@@ -5,14 +5,14 @@ from types import SimpleNamespace
 import xml.etree.ElementTree as ET
 from PIL import Image
 import cv2
-from direct_phone import AdbClient,FLAGS,atomic_json
+from direct_phone import AdbClient,FLAGS,atomic_json,transport_kind,transport_name
 from phone_link import PhoneLink
 
 class SamsungAdb:
     direct=True
     samsung_pro=True
     def __init__(self,runtime,profile,adb=None):
-        self.runtime=Path(runtime);self.profile=profile;self.adb=adb or AdbClient(profile.get('adb_path'),profile.get('direct_device'))
+        self.runtime=Path(runtime);self.profile=profile;self.adb=adb or AdbClient(profile.get('adb_path'),profile.get('direct_device'),preference=profile.get('connection_transport','auto'))
         self.detector=object.__new__(PhoneLink);self.detector.template=cv2.imread(str(Path(__file__).parent/'assets/pro-mode.png'),0)
         self.verified=False;self._size=None;self.expected=None;self.job_id=None;self.last_capture=None;self.before=set()
         self.journal=self.runtime/'samsung-shutters';self.journal.mkdir(parents=True,exist_ok=True)
@@ -78,7 +78,7 @@ class SamsungAdb:
             self.focus();self.adb.run('shell','input','keyevent','4',device=True);time.sleep(.3);ui=self._ui()
         settings=self.settings_from_ui(ui)
         if not self.ready():raise RuntimeError('Pro-udløseren kunne ikke genkendes på S10e')
-        return {'camera':'Samsung Pro via direkte Wi-Fi','device':self.adb.device,'capabilities':{'protocol':'samsung_pro','current_settings':settings}}
+        return {'camera':'Samsung Pro via '+transport_name(self.adb.device),'device':self.adb.device,'transport':transport_kind(self.adb.device),'capabilities':{'protocol':'samsung_pro','current_settings':settings}}
     def read_focus_value(self):
         root=self._ui();sliders=[node for node in root.iter('node') if node.get('resource-id','').endswith('/focus_slider')]
         if len(sliders)!=1:raise RuntimeError('Telefonens fokusværdi er ikke tilgængelig')

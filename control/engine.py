@@ -67,7 +67,7 @@ class Controller:
         self.profile = {'camera_dir':'',
                         'count':10, 'exposure_seconds':10, 'pause_seconds':.5,
                         'download_raw':True,'connection_mode':'phone_link','direct_device':'','adb_path':'',
-                        'direct_iso':800,'direct_aperture':None}
+                        'direct_iso':800,'direct_aperture':None,'connection_transport':'auto'}
         if self.profile_path.exists():
             self.profile.update(json.loads(self.profile_path.read_text(encoding='utf-8')))
         if self.profile['connection_mode']=='phone_link' and not self.profile['camera_dir']:
@@ -133,7 +133,7 @@ class Controller:
                 atomic_json(self.runtime/'last-session.json',{'session':session})
 
     def configure(self, values):
-        allowed = {'camera_dir','count','exposure_seconds','pause_seconds','download_raw','connection_mode','direct_device','adb_path','direct_iso','direct_aperture'}
+        allowed = {'camera_dir','count','exposure_seconds','pause_seconds','download_raw','connection_mode','direct_device','adb_path','direct_iso','direct_aperture','connection_transport'}
         if set(values)-allowed:
             raise ValueError('Ukendt profilindstilling')
         with self.lock:
@@ -155,6 +155,7 @@ class Controller:
         if type(p.get('download_raw')) is not bool:
             raise ValueError('download_raw skal være sand eller falsk')
         if p.get('connection_mode','phone_link') not in ('phone_link','direct','samsung_adb'):raise ValueError('Ukendt forbindelsestype')
+        if p.get('connection_transport','auto') not in ('auto','usb','wifi'):raise ValueError('Ukendt forbindelsesvalg')
         if type(p.get('direct_iso',800)) is not int or not 25<=p.get('direct_iso',800)<=12800:raise ValueError('ISO skal være 25–12800')
         aperture=p.get('direct_aperture')
         if aperture is not None and (type(aperture) not in (int,float) or not math.isfinite(aperture) or not .5<=aperture<=16):raise ValueError('Ugyldig blænde')
@@ -189,7 +190,7 @@ class Controller:
 
     def submit(self, action, params=None, request_id=None):
         params = params or {}
-        if action not in ('connect','capture','import','preview','raw','repair','focus_read','focus_set','focus_test','direct_pair','direct_connect','direct_install','direct_open'):
+        if action not in ('connect','capture','import','preview','raw','repair','focus_read','focus_set','focus_test','direct_pair','direct_connect','direct_install','direct_open','direct_usb'):
             raise ValueError('Ukendt handling')
         if action.startswith('focus_'):
             allowed={'focus'} if action=='focus_set' else ({'values','frames'} if action=='focus_test' else set())
@@ -229,7 +230,7 @@ class Controller:
                           'requested':params.get('count',0),'sent':0,'captured':0,
                           'downloaded_jpeg':0,'downloaded_raw':0,'preview_count':0,
                           'errors':[],'events':[],'started_monotonic':time.monotonic()}
-            if action.startswith('focus_') and previous_preview:self.state['preview_path']=previous_preview
+            if (action.startswith(('focus_','direct_')) or action=='connect') and previous_preview:self.state['preview_path']=previous_preview
             self.jobs[key] = {'signature':signature}
             while len(self.jobs)>256:
                 self.jobs.pop(next(iter(self.jobs)))
@@ -626,18 +627,29 @@ class Controller:
     def _direct_setup(self,action,params):
         from direct_phone import AdbClient
         adb=AdbClient(self.profile.get('adb_path'),self.profile.get('direct_device'))
-        if action in ('direct_pair','direct_connect'):
+        if action=='direct_usb':
+            if params:raise ValueError('Ukendte USB-parametre')
+            self.update(message='Finder godkendt S10e via USB…')
+            adb=AdbClient(self.profile.get('adb_path'),preference='usb')
+            device=adb.select()
+            with self.lock:
+                self.profile.update(connection_mode='direct' if self.profile['connection_mode']=='direct' else 'samsung_adb',direct_device=device,connection_transport='usb')
+                atomic_json(self.profile_path,self.profile)
+            self.update(connection={'device':device,'transport':'usb'},focus_message='S10e fundet via USB. Ingen parring eller Wi-Fi nødvendig')
+        elif action in ('direct_pair','direct_connect'):
+
             allowed={'host','connect_port'}|({'pairing_port','pairing_code'} if action=='direct_pair' else set())
             if set(params)!=allowed:raise ValueError('Ufuldstændige forbindelsesoplysninger')
             self.update(message='Parrer S10e via Wi-Fi…' if action=='direct_pair' else 'Forbinder til S10e via Wi-Fi…')
             device=adb.pair(params['host'],params['pairing_port'],params['pairing_code'],params['connect_port']) if action=='direct_pair' else adb.connect(params['host'],params['connect_port'])
             with self.lock:
-                self.profile.update(connection_mode='samsung_adb' if self.profile['connection_mode']=='samsung_adb' else 'direct',direct_device=device)
+                self.profile.update(connection_mode='samsung_adb' if self.profile['connection_mode']=='samsung_adb' else 'direct',direct_device=device,connection_transport='wifi')
                 atomic_json(self.profile_path,self.profile)
-            self.update(focus_message='S10e er parret og forbundet. Installer kamera-appen som næste trin.')
+            self.update(connection={'device':device,'transport':'wifi'},focus_message='S10e er forbundet via Wi-Fi. Åbn det valgte kamera som næste trin.')
         elif action=='direct_install':
             if params:raise ValueError('Ukendte installationsparametre')
             self.update(message='Installerer og åbner kamera-appen på S10e…')
+            adb=AdbClient(self.profile.get('adb_path'),self.profile.get('direct_device'),preference=self.profile.get('connection_transport','auto'))
             result=adb.install()
             with self.lock:
                 self.profile.update(connection_mode='samsung_adb' if self.profile['connection_mode']=='samsung_adb' else 'direct',direct_device=adb.device)
@@ -646,8 +658,9 @@ class Controller:
         elif action=='direct_open':
             if params:raise ValueError('Ukendte åbn-parametre')
             if self.profile['connection_mode']=='samsung_adb':
-                info=self.camera().preflight();self.update(connection=info,focus_message='Samsung Pro er åbnet på S10e via Wi-Fi')
+                info=self.camera().preflight();self.update(connection=info,focus_message='Samsung Pro er åbnet på S10e via '+('USB' if info.get('transport')=='usb' else 'Wi-Fi'))
             else:
+                adb=AdbClient(self.profile.get('adb_path'),self.profile.get('direct_device'),preference=self.profile.get('connection_transport','auto'))
                 adb.open_app();self.update(focus_message='Kamera-appen er åbnet på S10e. Tillad kamera, og kontrollér forbindelsen.')
 
     def _direct_photo(self,camera,destination,folder,value,exposure):

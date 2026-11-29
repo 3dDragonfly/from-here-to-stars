@@ -18,7 +18,7 @@ structure visible; no stars were generated or added.*
 ## What works now
 
 - A Windows control panel for capture, transfer, focus checks and image viewing.
-- Direct Samsung Pro control over paired Wi-Fi/ADB, without Phone Link.
+- Direct Samsung Pro control over USB or paired Wi-Fi/ADB, without Phone Link.
 - JPEG + DNG transfer with SHA-256 verification, preserving phone originals.
 - An incremental aligned JPEG preview, plus a separate full-resolution RAW stack.
 - Quality-weighted MAD and Winsorized integration, preserving linear masters.
@@ -39,13 +39,14 @@ Reference device: **Samsung Galaxy S10e SM-G970F, Android 12**.
 | Samsung Pro via Wi-Fi | 10 s, ISO 800, f/1.5, JPEG + 4032×3024 DNG; matching checksums |
 | One capture through the main panel | 25 s including 10 s exposure, transfer and preview |
 | USB file transfer | 24.7 MB DNG, three checked transfers, median 0.775 s / 31.85 MB/s |
+| Main-panel capture via USB | One JPEG + DNG, 10 s / ISO 800 / f/1.5, verified hashes; 24.9 s total |
 | Focus control | Samsung Pro value set and read back; Camera2 metadata readback also tested |
 | Zoom and pan | Real Tk mouse/drag/scroll tests, with viewport-bounded rendering |
 
 USB timing measures only file transfer, excludes checksum time, uses no compression,
 and may benefit from repeated-file caching. It does not establish the negotiated
-USB generation or full capture cadence. USB was benchmarked separately; the GUI
-currently selects one connection and does not automatically switch transports.
+USB generation or full capture cadence. The GUI offers USB, Wi-Fi and automatic USB-first selection. It fixes the
+chosen connection for each camera job; it does not switch mid-capture or mid-transfer.
 The new direct-connection focus sweep still needs a clear-sky comparison.
 
 The optional Camera2 companion reports a maximum exposure of **0.1 s** on this
@@ -69,9 +70,11 @@ paths; the app rejects unsupported exposure requests instead of silently shorten
 5. For capture, download the Windows package from the official
    [scrcpy project](https://github.com/Genymobile/scrcpy). Keep `adb.exe` and its
    DLLs together. In **Forbindelse …** (Connection), use **Vælg adb.exe** to locate it.
-6. Choose **Samsung Pro via Wi-Fi** and follow the
-   [pairing and camera setup](android/README.md). Enable RAW in Samsung Pro,
-   set ISO/shutter on the phone and match the panel fields before capturing.
+6. Choose camera **Samsung Pro**. For USB, connect a data cable, enable/approve
+   USB debugging and click **Find og brug USB**. For Wi-Fi, choose transport
+   **Wi-Fi** and follow the [pairing instructions](android/README.md).
+   Enable RAW in Samsung Pro, set ISO/shutter on the phone and match the panel
+   fields before capturing. **Automatisk (USB først)** prefers USB at job start.
 
 The Samsung Pro path does not require our Android companion APK. The optional
 Camera2 path requires a locally built companion; source and Windows build

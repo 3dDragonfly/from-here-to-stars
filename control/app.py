@@ -79,7 +79,7 @@ def make_server(controller, token, port=8765):
                     self.respond(controller.configure(body))
                 elif self.path == '/api/stop':
                     self.respond(controller.stop())
-                elif self.path in ['/api/'+a for a in ('connect','capture','import','preview','raw','repair','focus_read','focus_set','focus_test','direct_pair','direct_connect','direct_install','direct_open')]:
+                elif self.path in ['/api/'+a for a in ('connect','capture','import','preview','raw','repair','focus_read','focus_set','focus_test','direct_pair','direct_connect','direct_install','direct_open','direct_usb')]:
                     request_id = body.pop('request_id',None)
                     if request_id is not None and (not isinstance(request_id,str) or len(request_id)>128):
                         raise ValueError('Invalid request_id')
@@ -117,6 +117,7 @@ def desktop(controller):
     style.configure('.',background='#152238',foreground='#e6eef8',fieldbackground='#23344c',font=('Segoe UI',10))
     style.configure('TButton',padding=9)
     style.map('TButton',background=[('active','#35516f')])
+    style.map('TCombobox',fieldbackground=[('readonly','#23344c')],foreground=[('readonly','#e6eef8')],selectbackground=[('readonly','#23344c')],selectforeground=[('readonly','#e6eef8')])
     style.configure('Treeview',background='#23344c',fieldbackground='#23344c',foreground='#e6eef8',rowheight=25)
     style.map('Treeview',background=[('selected','#35516f'),('!selected','#23344c')],
               foreground=[('selected','#ffffff'),('!selected','#e6eef8')])
@@ -237,7 +238,7 @@ def desktop(controller):
         capabilities_file=controller.runtime/'direct-capabilities.json'
         cap=json.loads(capabilities_file.read_text()) if direct and capabilities_file.is_file() else {}
         maximum=cap.get('focus_max_diopters',10) if direct else 1
-        description='Åbn kamera-appen på S10e. Fokus læses direkte fra kameraet; 0 = uendeligt.' if direct else ('Samsung Pro styres direkte via Wi-Fi. Hold ISO og lukkertid uændret under testen.' if controller.profile['connection_mode']=='samsung_adb' else 'Åbn Kamera → Pro i Telefonlink. Hold telefonen og ISO/lukkertid uændret under testen.')
+        description='Åbn kamera-appen på S10e. Fokus læses direkte fra kameraet; 0 = uendeligt.' if direct else ('Samsung Pro styres via den valgte USB- eller Wi-Fi-forbindelse. Hold ISO og lukkertid uændret under testen.' if controller.profile['connection_mode']=='samsung_adb' else 'Åbn Kamera → Pro i Telefonlink. Hold telefonen og ISO/lukkertid uændret under testen.')
         ttk.Label(panel,text=description,wraplength=730).pack(anchor='w',pady=(6,12))
         line=ttk.Frame(panel);line.pack(fill='x')
         current_focus=controller.snapshot().get('focus_current')
@@ -329,9 +330,14 @@ def desktop(controller):
         s=controller.snapshot()
         mode=s['profile']['connection_mode'];direct=mode in ('direct','samsung_adb')
         exposure_caption.set('Lukkertid (sek.)' if mode=='direct' else 'Lukkertid på telefonen (sek.)')
-        connection_caption.set(('S10e · Samsung Pro via Wi-Fi' if mode=='samsung_adb' else 'S10e · direkte Wi-Fi · Camera2') if direct else 'S10e · Telefonlink · optagelse og hurtig forhåndsvisning')
-        guidance.set('Indstil ISO og lukkertid i Samsung Pro.\nFokus og optagelse styres via Wi-Fi.' if mode=='samsung_adb' else ('ISO og blænde vælges i Forbindelse …\nLukkertid og fokus styres fra appen.' if mode=='direct' else 'Indstil ISO og lukkertid i Pro.\nFokus styres med Fokus … øverst.'))
-        source_caption.set(('Direkte Wi-Fi · '+(s['profile'].get('direct_device') or 'S10e skal parres')) if direct else source.get())
+        from direct_phone import transport_name
+        connection=s.get('connection') or {}
+        actual=transport_name(connection.get('device'))
+        selected={'auto':'Automatisk (USB først)','usb':'USB','wifi':'Wi-Fi'}[s['profile'].get('connection_transport','auto')]
+        camera_name='Samsung Pro' if mode=='samsung_adb' else 'Camera2'
+        connection_caption.set((f'S10e · {camera_name} · '+(f'{actual} · '+('aktiv' if s['busy'] else 'senest kontrolleret') if connection.get('device') else f'valg: {selected}')) if direct else 'S10e · Telefonlink · optagelse og hurtig forhåndsvisning')
+        guidance.set('Indstil ISO og lukkertid i Samsung Pro.\nFokus og optagelse styres fra appen.' if mode=='samsung_adb' else ('ISO og blænde vælges i Forbindelse …\nLukkertid og fokus styres fra appen.' if mode=='direct' else 'Indstil ISO og lukkertid i Pro.\nFokus styres med Fokus … øverst.'))
+        source_caption.set((f'Valg: {selected} · senest: {actual}') if direct else source.get())
         source_button.configure(state='disabled' if direct or s['busy'] else 'normal')
         message.set(s['message'])
         if s.get('action')=='focus_test':

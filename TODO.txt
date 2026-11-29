@@ -146,3 +146,16 @@ Direct Camera2 / Wi-Fi work
 [x] Read Samsung Pro focus from its Android control value, without OCR.
 [x] Set and verify Samsung Pro focus through the main app over Wi-Fi.
 [x] Verify main-app shutter, 10 s JPEG+DNG transfer and preview (25 s total).
+
+
+USB connection controls - 2026-11-29
+[x] Separate camera backend and transport choice in the existing connection dialog.
+[x] Add Find og brug USB and automatic USB-first selection at job start.
+[x] Show actual last-verified USB/Wi-Fi, without claiming continuous monitoring.
+[x] Avoid Wi-Fi fallback in explicit USB mode and avoid retrying failed commands.
+[x] Deduplicate Wi-Fi aliases by phone serial when discovering a network device.
+[x] Test the real USB button with simulated ADB, plus transport-selection failures.
+[x] Verify one complete physical main-panel Samsung Pro capture over USB:
+    one JPEG + one DNG, ISO 800, 10 s, f/1.5, 24.9 s total, local SHA-256 verified.
+[ ] Test physical cable loss and recovery without duplicate exposures.
+[ ] Add explicit cross-transport device identity binding before unattended failover.

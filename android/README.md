@@ -4,12 +4,22 @@ Denne Android-app giver pc-panelet direkte adgang til Camera2, JPEG + DNG,
 kamerametadata, manuel fokus og en lille livevisning. Telefonlink, scrcpy-
 skærmklik og Windows CrossDevice-mapper indgår ikke i den direkte optagevej.
 
+## Forbind via USB
+
+Tilslut et USB-datakabel, lås S10e op, slå USB-fejlfinding til og godkend computeren.
+Åbn **Forbindelse …** i pc-panelet, vælg kamera **Samsung Pro** og tryk **Find og brug USB**.
+Vælg Pro i Samsung Kamera, aktivér RAW, og indstil ISO og lukkertid som i pc-panelet.
+USB kræver ingen trådløs fejlfinding eller parringskode. Tilstanden **Automatisk
+(USB først)** prioriterer USB ved næste opgave. Et igangværende job skifter ikke
+forbindelse ved brud. Camera2 kan også bruge USB med den valgfri kamera-app;
+kameragrænserne er de samme uanset transport.
+
 ## Forbind via Wi-Fi
 
 1. S10e og pc skal være på samme lokale Wi-Fi. Trådløs ADB-parring kræver
    Android 11 eller nyere og punktet **Trådløs fejlfinding** i Udviklerindstillinger.
-2. Åbn **Forbindelse …** i pc-panelet. Vælg **Samsung Pro via Wi-Fi** til
-   astrofoto med lange eksponeringer. **Camera2 via Wi-Fi** er et separat valg
+2. Åbn **Forbindelse …** i pc-panelet. Vælg kamera **Samsung Pro** og transport **Wi-Fi** til
+   astrofoto med lange eksponeringer. **Camera2** er et separat kameravalg
    til kameraets metadata og korte eksponeringer.
 3. Slå Trådløs fejlfinding til på S10e. Pc-vinduet finder normalt IP og
    forbindelsesport automatisk.
@@ -19,7 +29,7 @@ skærmklik og Windows CrossDevice-mapper indgår ikke i den direkte optagevej.
 5. Ved Samsung Pro: tryk **Åbn på telefonen**, vælg Pro og slå RAW til.
    Indstil ISO, blænde og lukkertid i Samsung Pro, og match pc-felterne.
    Denne forbindelse kræver ikke en ekstra kamera-app.
-6. Ved Camera2: vælg **Camera2 via Wi-Fi** og tryk **Installer Camera2-app**.
+6. Ved Camera2: vælg kamera **Camera2** og tryk **Installer Camera2-app**.
    Tillad kamera på S10e, og lad From Here to Stars-appen være i forgrunden.
    Tryk **Kontrollér forbindelse** for de faktiske Camera2-grænser.
 7. Brug den normale optageknap. JPEG og RAW hentes direkte til projektets

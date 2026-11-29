@@ -190,3 +190,30 @@ når den findes. En hurtig JPEG-stack er fortsat begrænset til 1280 pixels på
 længste led; åbn originalen eller beregn en fuld RAW-stack for flere detaljer.
 Zoom over 100 % forstørrer de eksisterende pixels. Visningen tegner kun det
 synlige udsnit, så 1600 % zoom ikke skaber en enorm bitmap.
+
+
+## USB og automatisk valg
+
+I **Forbindelse …** vælges kamera og transport separat:
+
+- **Samsung Pro** eller **Camera2** vælger kameraets styring.
+- **USB** kræver godkendt USB-fejlfinding. Tryk **Find og brug USB**.
+- **Automatisk (USB først)** vælger en godkendt S10e via USB ved opgavens start;
+  uden USB bruges den valgte eller en entydigt identificeret Wi-Fi-forbindelse.
+- **Wi-Fi** bruger kun Wi-Fi, også hvis et USB-kabel er tilsluttet.
+
+USB kræver ingen IP-adresse eller trådløs parring. Wi-Fi-felter deaktiveres ved
+USB-valg. **Senest kontrolleret** beskriver den faktisk kontrollerede forbindelse,
+ikke en konstant overvågning af kablet. Transporten fastlåses for den aktive
+kameraopgave; et brud medfører fejl frem for en ny udløser over en anden forbindelse.
+Der er endnu ikke automatisk skift midt i en optagelse eller overførsel.
+
+```powershell
+python .\control\astrocam_ctl.py direct_usb --wait --brief
+python .\control\astrocam_ctl.py connect --wait --brief
+```
+
+Fysisk afprøvet 29. november 2026 med både USB og Wi-Fi tilgængelige: Samsung Pro
+via USB, én udløser, én JPEG og én DNG, ISO 800, 10 s, f/1,5. Hele optagejobbet tog
+24,9 s inklusive kontrol af kamera, eksponering og overførsel; lokale SHA-256-værdier
+blev genkontrolleret. Den separate filoverførselstest målte cirka 32 MB/s.

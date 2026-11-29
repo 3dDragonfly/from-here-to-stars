@@ -32,14 +32,25 @@ def wifi_services(output):
         phone['pairing_port']=ports[0] if len(ports)==1 else None
     return connect
 
+def transport_kind(device):
+    if not device:return None
+    return 'wifi' if ':' in device or '._adb-tls-connect._tcp' in device else 'usb'
+
+
+def transport_name(device):
+    return {'usb':'USB','wifi':'Wi-Fi'}.get(transport_kind(device),'Ikke valgt')
+
+
 class AdbClient:
-    def __init__(self,path=None,device=None,runner=None):
+    def __init__(self,path=None,device=None,runner=None,preference=None):
         choices=[Path(path)] if path else []
         choices += [parent/'adb.exe' for parent in PROJECT.parents]
         found=shutil.which('adb.exe') or shutil.which('adb')
         if found:choices.append(Path(found))
         self.path=next((p for p in choices if p.is_file()),None)
         if self.path is None:raise RuntimeError('adb.exe mangler. Vælg adb.exe fra scrcpy-mappen')
+        if preference not in (None,'auto','usb','wifi'):raise ValueError('Ukendt forbindelsesvalg')
+        self.preference=preference
         self.device=device or '';self.runner=runner or subprocess.run
     def run(self,*args,device=False,timeout=25,input=None):
         command=[str(self.path)]
@@ -56,9 +67,11 @@ class AdbClient:
             if len(fields)>=2:rows.append({'device':fields[0],'state':fields[1]})
         return rows
     def select(self):
-        available=[row['device'] for row in self.devices() if row['state']=='device']
+        rows=self.devices()
+        available=[row['device'] for row in rows if row['state']=='device']
+        if self.preference is not None:return self._select_transport(rows,available)
         if self.device:
-            if self.device not in available:raise RuntimeError('Den valgte S10e er ikke forbundet eller godkendt. Forbind igen via Wi-Fi')
+            if self.device not in available:raise RuntimeError('Den valgte S10e er ikke forbundet eller godkendt. Vælg USB eller forbind igen via Wi-Fi')
             self.verify_model();return self.device
         matching=[]
         for candidate in available:
@@ -68,6 +81,36 @@ class AdbClient:
         if len(matching)!=1:
             self.device='';raise RuntimeError('Forbind præcis én godkendt Galaxy S10e, eller vælg dens adresse')
         self.device=matching[0];return self.device
+    def _matching(self,candidates):
+        matches=[]
+        for candidate in candidates:
+            self.device=candidate
+            if self.run('shell','getprop','ro.product.model',device=True).startswith('SM-G970'):matches.append(candidate)
+        return matches
+    def _select_transport(self,rows,available):
+        saved=self.device
+        if self.preference in ('auto','usb'):
+            matches=self._matching([d for d in available if transport_kind(d)=='usb'])
+            if len(matches)>1:raise RuntimeError('Flere S10e er tilsluttet via USB. Tilslut præcis én til denne optagekø')
+            if matches:
+                self.device=matches[0];return self.device
+            if self.preference=='usb':
+                self.device=saved
+                pending=any(transport_kind(r['device'])=='usb' and r['state']=='unauthorized' for r in rows)
+                raise RuntimeError('Godkend USB-fejlfinding på S10e' if pending else 'Ingen godkendt S10e via USB. Kontrollér datakabel og USB-fejlfinding. Wi-Fi vælges ikke automatisk i USB-tilstand')
+        network=[d for d in available if transport_kind(d)=='wifi']
+        if saved in network:
+            self.device=saved;self.verify_model();return self.device
+        matches=self._matching(network);phones={}
+        for candidate in matches:
+            self.device=candidate
+            identity=self.run('shell','getprop','ro.serialno',device=True).strip()
+            key=identity if identity and identity.lower() not in ('unknown','null') else candidate
+            phones.setdefault(key,candidate)
+        if len(phones)!=1:
+            self.device=saved
+            raise RuntimeError('Ingen entydig S10e-forbindelse. Vælg USB eller forbind den ønskede telefon via Wi-Fi')
+        self.device=next(iter(phones.values()));return self.device
     def verify_model(self):
         model=self.run('shell','getprop','ro.product.model',device=True)
         if not model.startswith('SM-G970'):raise RuntimeError('Den valgte enhed er '+model+'; AstroCam forventer S10e')
@@ -159,7 +202,7 @@ class DirectPhone:
         self.info=None;self.job_id=None;self.last_capture=None;self.expected_settings=None
     def preflight(self,require_camera=True):
         if self.http is None:
-            if self.adb is None:self.adb=AdbClient(self.profile.get('adb_path'),self.profile.get('direct_device'))
+            if self.adb is None:self.adb=AdbClient(self.profile.get('adb_path'),self.profile.get('direct_device'),preference=self.profile.get('connection_transport','auto'))
             self.adb.open_app()
             connection=None;last_error=None
             for _ in range(16):
@@ -184,7 +227,7 @@ class DirectPhone:
             time.sleep(.25);state=self.http.request('/v1/status')
         if require_camera and not state.get('camera_ready'):
             raise RuntimeError('Tillad kamera på S10e og hold kamera-appen åben. Telefonen melder: '+state.get('state','Ikke klar'))
-        return {'camera':'S10e direkte Camera2','device':self.adb.device if self.adb else 'test','capabilities':self.info,'metadata':state.get('metadata',{})}
+        return {'camera':'S10e direkte Camera2','device':self.adb.device if self.adb else 'test','transport':transport_kind(self.adb.device) if self.adb else None,'capabilities':self.info,'metadata':state.get('metadata',{})}
     def configure_capture(self,params):
         if self.info is None:self.preflight()
         settings={'iso':self.profile.get('direct_iso',800),'exposure_ns':round(params['exposure_seconds']*1e9)}
