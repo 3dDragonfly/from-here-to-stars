@@ -95,7 +95,7 @@ def make_server(controller, token, port=8765):
     return ThreadingHTTPServer(('127.0.0.1',port),Handler)
 
 
-def desktop(controller):
+def desktop(controller,start_pointing=False):
     import tkinter as tk
     from tkinter import ttk, filedialog
     from image_viewer import ImageViewer, display_source
@@ -160,7 +160,7 @@ def desktop(controller):
         operation_buttons.append(b)
         return b
 
-    button('Kontrollér forbindelse','connect')
+    button('Kontrollér kamera','connect')
     ttk.Label(left,text='Antal billeder').pack(anchor='w',pady=(16,3))
     ttk.Spinbox(left,from_=1,to=1000,textvariable=count,width=12).pack(fill='x')
     ttk.Label(left,textvariable=exposure_caption).pack(anchor='w',pady=(10,3))
@@ -326,10 +326,11 @@ def desktop(controller):
     pointing_window=[None]
     def show_target_finder(device=None):
         if pointing_window[0] is not None and pointing_window[0].winfo_exists():
-            if device:pointing_window[0].select_sensor_device(device)
+            if device:pointing_window[0].select_sensor_device(device,connect=True)
+            else:pointing_window[0].connect_sensors()
             pointing_window[0].lift();return
         from pointing_dialog import show_pointing
-        pointing_window[0]=show_pointing(root,controller,preferred_device=device)
+        pointing_window[0]=show_pointing(root,controller,preferred_device=device,auto_connect=True)
     ttk.Button(head,text='Find mål …',command=show_target_finder).place(relx=1,x=-250,y=18,anchor='ne')
     ttk.Button(head,text='Forbindelse …',command=show_direct_connection).place(relx=1,x=-120,y=18,anchor='ne')
     ttk.Button(head,text='Fokus …',command=show_focus).place(relx=1,x=-18,y=18,anchor='ne')
@@ -387,12 +388,15 @@ def desktop(controller):
             root.destroy()
     root.protocol('WM_DELETE_WINDOW',close)
     refresh()
+    if start_pointing:root.after(200,show_target_finder)
     root.mainloop()
 
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('--headless',action='store_true')
+    startup=parser.add_mutually_exclusive_group()
+    startup.add_argument('--headless',action='store_true')
+    startup.add_argument('--pointing',action='store_true',help='Åbn pejlevinduet og forbind den valgte mobil ved start')
     parser.add_argument('--port',type=int,default=8765)
     parser.add_argument('--runtime',type=Path,default=PROJECT/'runtime')
     args=parser.parse_args()
@@ -417,7 +421,7 @@ def main():
             print(f'From Here to Stars controller: 127.0.0.1:{server.server_port}',flush=True)
             threading.Event().wait()
         else:
-            desktop(controller)
+            desktop(controller,start_pointing=args.pointing)
     except KeyboardInterrupt:
         controller.stop()
     finally:

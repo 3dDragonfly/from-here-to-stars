@@ -230,7 +230,9 @@ med sensorer; det giver endnu ikke adgang til dens kameraoptagelse.
    og brug **Installer sensordel**, hvis companion-appen ikke allerede er opdateret.
 3. Indtast stedets breddegrad, længdegrad og højde i meter. Placering og telefonvalg
    gemmes kun lokalt i `runtime/pointing.json`; appen henter ikke GPS automatisk.
-4. Tryk **Forbind sensorer**. Telefonen åbner en separat pejleskærm uden kamera.
+4. Åbn **Find mål …** eller vælg **Brug til pejling**. Appen forbinder automatisk
+   den valgte pejlemobil. **Forbind sensorer** kan bruges til manuel genforbindelse.
+   Telefonen åbner en separat pejleskærm uden kamera.
    Hold skærmen åben; forbindelseshandlingen kræver, at kameraets opgavekø er ledig.
 5. Vælg et hurtigt mål, **Katalog …** eller **Egne koordinater** (ICRS/J2000,
    RA og deklination i grader). I kataloget vælges resultatet med **Brug valgt mål**.
@@ -290,8 +292,7 @@ i foto-kolonnen gælder kun fotooptagelse.
 
 - **Brug som kameramobil** vælger den konkrete S10e til optagelse og gemmer dens
   enhedsadresse og transport. Handlingen åbner ikke kameraet og tager intet billede.
-- **Brug til pejling** åbner **Find mål …** med den valgte mobil markeret. Tryk
-  **Forbind sensorer** der. Pejlemobilen kan være en A26, mens S10e er kameramobil.
+- **Brug til pejling** åbner **Find mål …** og forbinder den valgte mobil automatisk. Pejlemobilen kan være en A26, mens S10e er kameramobil.
 - A26 og andre endnu ikke understøttede kameraer kan ikke vælges som kameramobil.
   Sensorstøtte kontrolleres ved forbindelse; listen er ikke bevis for RAW-støtte.
 
@@ -304,3 +305,23 @@ til S10e, indtil flere modeller er fysisk valideret.
 
 API/CLI: `direct_select --device SERIAL --wait` vælger en allerede godkendt
 kameramobil. Den bruger den fælles kø og kontrollerer model, før valget gemmes.
+
+
+Pejling og sensorvisning er adskilt fra kameraets forbindelse: hovedknappen hedder
+nu **Kontrollér kamera**. **Find mål …** forbinder den gemte pejlemobil automatisk,
+og skift i pejlemobil-listen forbinder den nyvalgte mobil. Der skiftes ikke til en
+anden telefon, hvis den gemte pejlemobil mangler. Ved en aktiv kameraopgave kræves
+fortsat, at den afsluttes først, før sensorskærmen må åbnes.
+
+**Sensorer: forbundet til …** viser telefonforbindelsen. Pitch/roll og retning
+vises også uden gyldige retningspile, f.eks. ved ukalibreret kompas, et mål under
+horisonten eller fejl i målberegningen. En fejl i målberegningen lukker ikke
+sensorforbindelsen. Hold pejleskærmen åben på mobilen; baggrundstilstand og gamle
+målinger vises tydeligt. Privat diagnosticeringsstatus gemmes løbende i
+`runtime/pointing-status.json`, uden forbindelsestoken.
+
+
+Ved opstart direkte til pejling kan `control/Start-Control.ps1 -Pointing` bruges
+(eller `python -B control/app.py --pointing`). Det åbner det samme pejlevindue og
+forbinder den gemte mobil; det udløser ingen billeder. Et allerede åbent panel
+beholder sin egen kø; brug **Find mål …** i det vindue.

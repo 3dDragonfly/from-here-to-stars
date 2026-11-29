@@ -78,6 +78,22 @@ def guidance(sample, target, extra_age_ms=0):
             'delta_alt_deg':delta_alt,'separation_deg':separation,'message':'Grov sensorpejling · bagkameraets akse · ikke stjernekalibreret'}
 
 
+def sensor_readout(sample,model,extra_age_ms=0):
+    """Raw phone readings stay visible independently of target/compass validity."""
+    age=sample.get('age_ms',-1)
+    if not isinstance(age,(int,float)) or not math.isfinite(age):age=-1
+    else:age+=extra_age_ms
+    if not sample.get('foreground'):return model+': hold pejleappen åben på mobilen (i baggrunden).'
+    if not sample.get('fresh') or not 0<=age<=1500:return model+': venter på aktuelle sensordata.'
+    def value(key):
+        v=sample.get(key)
+        return f'{v:.1f}°' if isinstance(v,(float,int)) and math.isfinite(v) else '—'
+    true=sample.get('back_azimuth_true_deg')
+    bearing=value('back_azimuth_true_deg')+' mod sand nord' if isinstance(true,(float,int)) and math.isfinite(true) else value('back_azimuth_magnetic_deg')+' mod magnetisk nord'
+    return (f'{model} bagkamera: {bearing} · højde {value("back_altitude_deg")}\n'
+            f'Pitch {value("pitch_deg")} · roll {value("roll_deg")} · alder {age:.0f} ms · kompasstatus {sample.get("accuracy",0)}/3')
+
+
 class PointingLink:
     """Explicit device selection, independent of the S10e camera guard."""
     def __init__(self, runtime, device, adb_path=None):
@@ -116,7 +132,7 @@ class PointingLink:
             raise RuntimeError('Sensorforbindelsen kunne ikke åbnes')
         self.port=int(self.adb.run('forward','tcp:0','tcp:8788',device=True))
         self.http=PhoneHTTP(self.port,connection['token'],timeout=4)
-        self.info=self.http.request('/v1/info')
+        self.info=self._request('/v1/info')
         if self.info.get('service')!='pointing' or self.info.get('installation_id')!=connection.get('installation_id'):
             raise RuntimeError('Uventet sensorforbindelse')
         if not self.info.get('rotation_vector'):raise RuntimeError('Telefonen tilbyder ingen rotationssensor')
@@ -125,8 +141,11 @@ class PointingLink:
             'token':connection['token'],'installation_id':self.info['installation_id'],'model':self.info['model']})
         return self.info
     def set_location(self, location):
-        self.http.request('/v1/location',location_values(**location))
-    def sample(self):return self.http.request('/v1/pointing')
+        self._request('/v1/location',location_values(**location))
+    def _request(self,path,body=None):
+        try:return self.http.request(path,body)
+        except OSError as exc:raise RuntimeError('Sensorforbindelsen svarer ikke. Kontrollér USB/Wi-Fi, lås mobilen op og hold pejleappen åben.') from exc
+    def sample(self):return self._request('/v1/pointing')
     def close(self):
         if self.port is not None:
             try:self.adb.run('forward','--remove','tcp:'+str(self.port),device=True,timeout=4)

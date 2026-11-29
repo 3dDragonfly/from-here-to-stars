@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 PROJECT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(PROJECT/'control'));sys.path.insert(0,str(PROJECT/'AstroCam-Stack/lib'))
-from pointing import guidance,target_altaz,location_values,signed_angle
+from pointing import guidance,target_altaz,location_values,signed_angle,sensor_readout
 
 class PointingTests(unittest.TestCase):
     def sample(self,**changes):
@@ -22,6 +22,11 @@ class PointingTests(unittest.TestCase):
             result=guidance(self.sample(**changes),self.target())
             self.assertFalse(result['usable']);self.assertNotIn('horizontal',result)
         self.assertFalse(guidance(self.sample(),self.target(),extra_age_ms=1600)['usable'])
+    def test_raw_sensor_readings_visible_without_compass_or_target_guidance(self):
+        text=sensor_readout(self.sample(accuracy=0,pitch_deg=12,roll_deg=-3),'A26')
+        self.assertIn('Pitch 12.0',text);self.assertIn('roll -3.0',text);self.assertIn('kompasstatus 0/3',text)
+        self.assertIn('venter',sensor_readout(self.sample(age_ms=1600),'A26'))
+        self.assertIn('baggrunden',sensor_readout(self.sample(foreground=False),'A26'))
     def test_below_horizon_target_does_not_give_pointing_instructions(self):
         result=guidance(self.sample(),self.target(0,-20))
         self.assertFalse(result['usable']);self.assertIn('horisont',result['message'])
@@ -80,7 +85,7 @@ class PointingTests(unittest.TestCase):
                         if condition():return
                         time.sleep(.02)
                     self.fail('GUI did not update')
-                with patch('pointing_dialog.PointingLink',FakeLink),patch('pointing_dialog.target_altaz',return_value={**self.target(110,40),'utc':'2026-11-29T12:00:00+00:00'}):
+                with patch('pointing_dialog.PointingLink',FakeLink),patch('pointing_dialog.target_altaz',return_value={**self.target(110,40),'utc':'2026-11-29T12:00:00+00:00'}) as calculate:
                     popup=show_pointing(root,controller);popup.withdraw()
                     connect=next(w for w in descendants(popup) if isinstance(w,ttk.Button) and w.cget('text')=='Forbind sensorer')
                     spin(lambda:str(connect.cget('state'))=='normal')
@@ -89,6 +94,14 @@ class PointingTests(unittest.TestCase):
                     spin(lambda:any('Højre 10.0' in v for v in texts()))
                     self.assertTrue(any('Op 10.0' in v for v in texts()))
                     self.assertEqual(controller.snapshot().get('sent',0),0)
+                    calculate.side_effect=RuntimeError('simulated sky calculation error')
+                    spin(lambda:any('målretningen kunne ikke beregnes' in v for v in texts()))
+                    self.assertTrue(any('Pitch 0.0' in v for v in texts()))
+                    self.assertFalse(FakeLink.closed)
+                    status=json.loads((runtime/'pointing-status.json').read_text())
+                    self.assertTrue(status['connected']);self.assertIn('simulated',status['target_error'])
+                    calculate.side_effect=None
+                    spin(lambda:any('Højre 10.0' in v for v in texts()))
                     FakeLink.stale=True
                     spin(lambda:any('aktuelle sensordata' in v for v in texts()))
                     self.assertFalse(any('Højre 10.0' in v for v in texts()))

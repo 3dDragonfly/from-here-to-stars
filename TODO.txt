@@ -273,3 +273,17 @@ A26 pointing clarification - 2026-11-29
 [x] Split pointing and photo-capture columns; show A26 pointing as tested.
 [x] Verify switching an existing pointing window from S10e to A26 with both present.
 [x] Cancel pending pointing-window UI callbacks when the window closes.
+
+
+Phone-to-PC pointing display - 2026-11-29
+[x] Distinguish main camera connection from the separate sensor connection.
+[x] Automatically connect the saved/explicit pointing phone on opening Find mål.
+[x] Connect on phone-list selection; do not substitute another absent saved phone.
+[x] Keep fresh raw pitch/roll and heading visible independently of target guidance.
+[x] Keep sensor reception alive if offline target calculation fails.
+[x] Save private sensor connection/status diagnostics without credentials.
+
+[x] Verify the running PC GUI receives successive fresh A26 readings after phone
+    unlock: compass accuracy 3/3, ~0.4 s sample age, no camera capture started.
+[x] Explain transport/lock-screen failures instead of showing a bare socket timeout.
+[x] Add an optional -Pointing launcher switch for direct sensor-view startup.

@@ -1,3 +1,4 @@
+param([switch]$Pointing)
 $ErrorActionPreference = 'Stop'
 try {
     $candidates = @(
@@ -31,7 +32,9 @@ try {
     $env:TMP = $temporary
     $env:TMPDIR = $temporary
     $env:PYTHONDONTWRITEBYTECODE = '1'
-    $process = Start-Process -FilePath $python -ArgumentList @('"' + $app + '"') -WorkingDirectory $project -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $runtime 'console.log') -RedirectStandardError (Join-Path $runtime 'error.log')
+    $appArguments = @('"' + $app + '"')
+    if ($Pointing) { $appArguments += '--pointing' }
+    $process = Start-Process -FilePath $python -ArgumentList $appArguments -WorkingDirectory $project -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $runtime 'console.log') -RedirectStandardError (Join-Path $runtime 'error.log')
     for ($attempt=0; $attempt -lt 12; $attempt++) {
         Start-Sleep -Milliseconds 500
         $process.Refresh()

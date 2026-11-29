@@ -2,11 +2,11 @@
 import json,queue,threading,time
 from pathlib import Path
 from datetime import datetime,timezone
-from pointing import PointingLink,TARGETS,location_values,target_altaz,guidance
+from pointing import PointingLink,TARGETS,location_values,target_altaz,guidance,sensor_readout
 from direct_phone import atomic_json
 
 
-def show_pointing(root,controller,preferred_device=None):
+def show_pointing(root,controller,preferred_device=None,auto_connect=False):
     import tkinter as tk
     from tkinter import ttk
     dialog=tk.Toplevel(root);dialog.title('Find mål — From Here to Stars');dialog.geometry('920x760');dialog.minsize(850,710)
@@ -35,7 +35,7 @@ def show_pointing(root,controller,preferred_device=None):
     initial=TARGETS.get(target_name.get(),(saved.get('ra_deg',0),saved.get('dec_deg',0)))
     ra=tk.StringVar(value=str(initial[0]));dec=tk.StringVar(value=str(initial[1]))
     device=tk.StringVar();devices={};connected_info=[None];latest=[None];working=[False]
-    events=queue.Queue();actions=queue.Queue();stop=threading.Event();buttons=[]
+    events=queue.Queue();actions=queue.Queue();stop=threading.Event();buttons=[];pending_connect=[auto_connect]
     info=tk.StringVar(value='Vælg mobilen, der skal vise retning. Den kan være forskellig fra kameramobilen.')
     row=ttk.Frame(panel);row.pack(fill='x')
     ttk.Label(row,text='Mobil til pejling').pack(side='left',padx=(0,8))
@@ -46,7 +46,8 @@ def show_pointing(root,controller,preferred_device=None):
     row2=ttk.Frame(panel);row2.pack(fill='x',pady=(8,12))
     button(row2,'Installer sensordel',lambda:request('install'))
     button(row2,'Forbind sensorer',lambda:request('connect'))
-    ttk.Label(row2,text='USB eller en allerede godkendt Wi-Fi-forbindelse',foreground='#9fb1c7').pack(side='left',padx=6)
+    link_caption=tk.StringVar(value='Sensorer: ikke forbundet · USB eller Wi-Fi')
+    ttk.Label(row2,textvariable=link_caption,foreground='#9fb1c7').pack(side='left',padx=6)
     ttk.Separator(panel).pack(fill='x',pady=6)
     ttk.Label(panel,textvariable=place,font=('Segoe UI Semibold',11)).pack(anchor='w',pady=(4,8))
     site=ttk.Frame(panel);site.pack(fill='x')
@@ -107,10 +108,11 @@ def show_pointing(root,controller,preferred_device=None):
                 if not config['device']:raise ValueError('Vælg en godkendt telefon')
             atomic_json(path,config);actions.put((action,config));working[0]=True
             info.set('Arbejder…')
+            if action in ('connect','install'):link_caption.set('Forbinder sensorer…')
         except (ValueError,RuntimeError) as exc:info.set(str(exc))
 
     def work():
-        link=None;config=None
+        link=None;config=None;connected_device=None
         try:
             while not stop.is_set():
                 try:action,payload=actions.get(timeout=.35)
@@ -122,8 +124,9 @@ def show_pointing(root,controller,preferred_device=None):
                             if link:link.close()
                             link=PointingLink(controller.runtime,payload['device'],controller.profile.get('adb_path'))
                             if action=='install':link.install()
-                            model=link.connect(payload['location']);config=payload;events.put(('connected',model))
+                            model=link.connect(payload['location']);config=payload;connected_device=payload['device'];events.put(('connected',model))
                         elif action=='settings':
+                            if link and payload['device']!=connected_device:raise RuntimeError('Forbind den valgte pejlemobil før indstillingerne ændres')
                             config=payload
                             if link:link.set_location(payload['location'])
                             events.put(('message','Sted og mål er gemt'))
@@ -134,8 +137,9 @@ def show_pointing(root,controller,preferred_device=None):
                 if link and config:
                     try:
                         received=time.monotonic();sample=link.sample()
-                        target=target_altaz(config['ra_deg'],config['dec_deg'],config['location'])
-                        events.put(('frame',{'sample':sample,'target':target,'received':received,'name':config['target'],'model':link.info['model']}))
+                        try:target=target_altaz(config['ra_deg'],config['dec_deg'],config['location']);target_error=None
+                        except Exception as exc:target=None;target_error=str(exc)
+                        events.put(('frame',{'sample':sample,'target':target,'target_error':target_error,'received':received,'name':config['target'],'model':link.info['model'],'device':config['device']}))
                     except Exception as exc:
                         events.put(('error','Sensorforbindelse afbrudt: '+str(exc)));link.close();link=None
         finally:
@@ -153,39 +157,51 @@ def show_pointing(root,controller,preferred_device=None):
                     chooser.configure(values=tuple(devices))
                     previous=next((label for label,key in devices.items() if key==saved.get('device')),None)
                     if previous:device.set(previous)
-                    elif len(devices)==1:device.set(next(iter(devices)))
+                    elif len(devices)==1 and not saved.get('device'):device.set(next(iter(devices)))
                     elif device.get() not in devices:device.set('')
                     info.set('Vælg en telefon og tryk Forbind sensorer' if devices else 'Ingen godkendte telefoner fundet')
-                elif kind=='connected':connected_info[0]=value;info.set('Forbundet til '+value['model']+' · venter på aktuelle målinger')
-                elif kind=='frame':latest[0]=value
+                elif kind=='connected':
+                    connected_info[0]=value;info.set('Forbundet til '+value['model']+' · venter på aktuelle målinger');link_caption.set('Sensorer: forbundet til '+value['model'])
+                elif kind=='frame':
+                    latest[0]=value
+                    sample=value['sample']
+                    atomic_json(controller.runtime/'pointing-status.json',{'connected':True,'device':value['device'],'model':value['model'],'received_monotonic':value['received'],'sample':sample,'target_error':value['target_error']})
                 elif kind=='message':info.set(value)
                 elif kind=='error':
-                    latest[0]=None;horizontal.set('—');vertical.set('—');distance.set('');sensor_text.set('Ingen aktuelle sensordata');info.set(value)
+                    latest[0]=None;horizontal.set('—');vertical.set('—');distance.set('');sensor_text.set('Ingen aktuelle sensordata');info.set(value);link_caption.set('Sensorer: ikke forbundet')
+                    atomic_json(controller.runtime/'pointing-status.json',{'connected':False,'message':value})
                 elif kind=='idle':working[0]=False
         except queue.Empty:pass
         if latest[0]:
             frame=latest[0];sample=frame['sample'];target=frame['target']
             extra=max(0,(time.monotonic()-frame['received'])*1000)
-            direction=guidance(sample,target,extra)
-            target_text.set(f'{frame["name"]}: retning {target["azimuth_deg"]:.1f}° · højde {target["altitude_deg"]:.1f}° · UTC {target["utc"][11:19]}')
+            sensor_text.set(sensor_readout(sample,frame['model'],extra))
+            direction=guidance(sample,target,extra) if target else {'usable':False,'message':'Målberegning: '+str(frame['target_error'])}
+            if target:target_text.set(f'{frame["name"]}: retning {target["azimuth_deg"]:.1f}° · højde {target["altitude_deg"]:.1f}° · UTC {target["utc"][11:19]}')
+            else:target_text.set('Sensorer modtages; målretningen kunne ikke beregnes.')
             if direction['usable']:
-                sensor_text.set(f'{frame["model"]} bagkamera: {sample["back_azimuth_true_deg"]:.1f}° mod sand nord · højde {sample["back_altitude_deg"]:.1f}°\nPitch {sample["pitch_deg"]:.1f}° · roll {sample["roll_deg"]:.1f}° · alder {sample["age_ms"]+extra:.0f} ms · kompasstatus {sample["accuracy"]}/3')
                 horizontal.set(direction['horizontal']);vertical.set(direction['vertical']);distance.set(f'Vinkelafstand til målet: {direction["separation_deg"]:.1f}°');info.set(direction['message'])
             else:
-                horizontal.set('—');vertical.set('—');distance.set('');sensor_text.set('Ingen gyldig retningsvisning');info.set(direction['message'])
+                horizontal.set('—');vertical.set('—');distance.set('');info.set(direction['message'])
+        if pending_connect[0] and not working[0] and device.get() in devices:
+            pending_connect[0]=False;request('connect')
         for b in buttons:b.configure(state='disabled' if working[0] else 'normal')
         update_after[0]=dialog.after(100,update)
-    def select_sensor_device(serial):
+    def select_sensor_device(serial,connect=False):
+        if connect:pending_connect[0]=True
         saved['device']=serial
         for label,key in devices.items():
             if key==serial:device.set(label);return
         if not working[0]:request('devices')
+    chooser.bind('<<ComboboxSelected>>',lambda event:select_sensor_device(devices[device.get()],connect=True) if device.get() in devices else None)
     dialog.select_sensor_device=select_sensor_device
+    dialog.connect_sensors=lambda:request('connect') if not working[0] else None
     def close():stop.set();dialog.destroy()
     dialog.protocol('WM_DELETE_WINDOW',close)
     def destroyed(event):
         if event.widget is dialog:
             stop.set()
+            atomic_json(controller.runtime/'pointing-status.json',{'connected':False,'message':'Pejlevinduet er lukket'})
             if update_after[0] is not None:dialog.after_cancel(update_after[0]);update_after[0]=None
     dialog.bind('<Destroy>',destroyed)
     threading.Thread(target=work,daemon=True).start()
