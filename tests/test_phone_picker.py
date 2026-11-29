@@ -51,6 +51,47 @@ class PhoneSelectionTests(unittest.TestCase):
         with patch('direct_phone.AdbClient',side_effect=self.factory):c.submit('direct_select',{'device':'TEST-A26'});state=wait(c)
         self.assertEqual(state['stage'],'error');self.assertEqual(state['profile']['direct_device'],WIFI);self.assertEqual(state['sent'],0)
         self.assertIn('SM-A266B',str(state['errors']))
+    def test_a26_selection_reaches_existing_pointing_window_with_two_phones(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from pointing_dialog import show_pointing
+        c=self.controller();self.rows=[(USB,'device'),('TEST-A26','device')];self.models['TEST-A26']='SM-A266B'
+        (c.runtime/'pointing.json').write_text(json.dumps({'location':{'latitude':50,'longitude':0,'altitude_m':0},'device':USB,'target':'Polaris / Nordstjernen'}))
+        selected=[]
+        class SensorLink:
+            closed=False
+            def __init__(self,runtime,device,adb_path=None):selected.append(device);self.info={'model':'SM-A266B'}
+            @staticmethod
+            def devices(*args):return [{'device':USB,'model':'SM-G970F','transport':'USB'},{'device':'TEST-A26','model':'SM-A266B','transport':'USB'}]
+            def connect(self,location):return self.info
+            def sample(self):return {'fresh':False,'foreground':True,'age_ms':2000}
+            def close(self):SensorLink.closed=True
+        def descendants(widget):
+            for child in widget.winfo_children():yield child;yield from descendants(child)
+        root=tk.Tk();root.withdraw()
+        def spin(condition):
+            deadline=time.monotonic()+4
+            while time.monotonic()<deadline:
+                root.update()
+                if condition():return
+                time.sleep(.02)
+            self.fail('Phone selection did not update')
+        try:
+            with patch('pointing.AdbClient',side_effect=self.factory),patch('pointing_dialog.PointingLink',SensorLink),patch('pointing_dialog.target_altaz',return_value={'azimuth_deg':0,'altitude_deg':50,'above_horizon':True,'utc':'2026-11-29T12:00:00+00:00'}):
+                popup=show_pointing(root,c);popup.withdraw()
+                chooser=next(w for w in descendants(popup) if isinstance(w,ttk.Combobox))
+                spin(lambda:'S10e' in chooser.get())
+                dialog=show_phone_picker(root,c,lambda row:self.fail('No camera selection expected'),popup.select_sensor_device)
+                tree=next(w for w in descendants(dialog) if isinstance(w,ttk.Treeview));spin(lambda:len(tree.get_children())==2)
+                a26=next(key for key in tree.get_children() if tree.set(key,'device')=='TEST-A26')
+                tree.selection_set(a26);tree.focus(a26);tree.event_generate('<<TreeviewSelect>>');root.update()
+                next(w for w in descendants(dialog) if isinstance(w,ttk.Button) and w.cget('text')=='Brug til pejling').invoke();root.update()
+                self.assertIn('Galaxy A26',chooser.get())
+                connect=next(w for w in descendants(popup) if isinstance(w,ttk.Button) and w.cget('text')=='Forbind sensorer')
+                spin(lambda:str(connect.cget('state'))=='normal');connect.invoke();spin(lambda:bool(selected))
+                self.assertEqual(selected,['TEST-A26']);self.assertEqual(c.profile['direct_device'],WIFI)
+                popup.destroy();root.update();spin(lambda:SensorLink.closed);time.sleep(.1)
+        finally:root.destroy();gc.collect()
     def test_picker_routes_a26_to_pointing_without_changing_camera(self):
         import tkinter as tk
         from tkinter import ttk
@@ -67,6 +108,9 @@ class PhoneSelectionTests(unittest.TestCase):
                     if tree.get_children():break
                     time.sleep(.02)
                 self.assertEqual(len(tree.get_children()),1)
+                item=tree.get_children()[0]
+                self.assertEqual(tree.set(item,'pointing'),'Ja (afprøvet)')
+                self.assertEqual(tree.set(item,'capture'),'Kommer senere')
                 buttons={w.cget('text'):w for w in descendants(dialog) if isinstance(w,ttk.Button)}
                 self.assertEqual(str(buttons['Brug som kameramobil'].cget('state')),'disabled')
                 self.assertEqual(str(buttons['Brug til pejling'].cget('state')),'normal')

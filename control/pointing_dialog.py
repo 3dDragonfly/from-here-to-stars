@@ -140,6 +140,7 @@ def show_pointing(root,controller,preferred_device=None):
                         events.put(('error','Sensorforbindelse afbrudt: '+str(exc)));link.close();link=None
         finally:
             if link:link.close()
+    update_after=[None]
     def update():
         if not dialog.winfo_exists():return
         try:
@@ -173,7 +174,7 @@ def show_pointing(root,controller,preferred_device=None):
             else:
                 horizontal.set('—');vertical.set('—');distance.set('');sensor_text.set('Ingen gyldig retningsvisning');info.set(direction['message'])
         for b in buttons:b.configure(state='disabled' if working[0] else 'normal')
-        dialog.after(100,update)
+        update_after[0]=dialog.after(100,update)
     def select_sensor_device(serial):
         saved['device']=serial
         for label,key in devices.items():
@@ -182,7 +183,11 @@ def show_pointing(root,controller,preferred_device=None):
     dialog.select_sensor_device=select_sensor_device
     def close():stop.set();dialog.destroy()
     dialog.protocol('WM_DELETE_WINDOW',close)
-    dialog.bind('<Destroy>',lambda e:stop.set() if e.widget is dialog else None)
+    def destroyed(event):
+        if event.widget is dialog:
+            stop.set()
+            if update_after[0] is not None:dialog.after_cancel(update_after[0]);update_after[0]=None
+    dialog.bind('<Destroy>',destroyed)
     threading.Thread(target=work,daemon=True).start()
     actions.put(('devices',None));working[0]=True;update()
     return dialog

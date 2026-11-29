@@ -284,7 +284,9 @@ netværk og DNS under både søgning og beregning af målretning.
 ## Vælg mobil fra listen
 
 Åbn **Forbindelse … → Vælg mobil …**. Listen viser godkendte mobiler med model,
-USB/Wi-Fi-forbindelse og de funktioner, appen understøtter for modellen.
+USB/Wi-Fi-forbindelse og separate kolonner for **Pejling** og **Fotooptagelse**.
+For den afprøvede A26 står pejling som **Ja (afprøvet)**; **Kommer senere**
+i foto-kolonnen gælder kun fotooptagelse.
 
 - **Brug som kameramobil** vælger den konkrete S10e til optagelse og gemmer dens
   enhedsadresse og transport. Handlingen åbner ikke kameraet og tager intet billede.

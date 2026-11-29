@@ -266,3 +266,10 @@ Phone role selection - 2026-11-29
 [x] Stop explicit USB/Wi-Fi camera selection when its address disappears instead
     of silently switching to another phone. Automatic USB-first remains separate.
 [ ] Add generic JPEG capture and capability validation for additional phone models.
+
+
+A26 pointing clarification - 2026-11-29
+[x] Recheck actual A26 rotation-vector stream: fresh, foreground, accuracy 3/3.
+[x] Split pointing and photo-capture columns; show A26 pointing as tested.
+[x] Verify switching an existing pointing window from S10e to A26 with both present.
+[x] Cancel pending pointing-window UI callbacks when the window closes.
