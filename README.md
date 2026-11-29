@@ -73,7 +73,10 @@ paths; the app rejects unsupported exposure requests instead of silently shorten
 5. For capture, download the Windows package from the official
    [scrcpy project](https://github.com/Genymobile/scrcpy). Keep `adb.exe` and its
    DLLs together. In **Forbindelse …** (Connection), use **Vælg adb.exe** to locate it.
-6. Choose camera **Samsung Pro**. For USB, connect a data cable, enable/approve
+6. Use **Forbindelse … → Vælg mobil …** to choose an authorized phone and its role:
+   **Brug som kameramobil** for S10e capture, or **Brug til pejling** for sensors
+   (A26 sensor use is tested; A26 capture is not implemented).
+   Choose camera **Samsung Pro**. For USB, connect a data cable, enable/approve
    USB debugging and click **Find og brug USB**. For Wi-Fi, choose transport
    **Wi-Fi** and follow the [pairing instructions](android/README.md).
    Enable RAW in Samsung Pro, set ISO/shutter on the phone and match the panel

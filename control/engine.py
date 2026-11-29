@@ -190,7 +190,7 @@ class Controller:
 
     def submit(self, action, params=None, request_id=None):
         params = params or {}
-        if action not in ('connect','capture','import','preview','raw','repair','focus_read','focus_set','focus_test','direct_pair','direct_connect','direct_install','direct_open','direct_usb'):
+        if action not in ('connect','capture','import','preview','raw','repair','focus_read','focus_set','focus_test','direct_pair','direct_connect','direct_install','direct_open','direct_usb','direct_select'):
             raise ValueError('Ukendt handling')
         if action.startswith('focus_'):
             allowed={'focus'} if action=='focus_set' else ({'values','frames'} if action=='focus_test' else set())
@@ -627,7 +627,17 @@ class Controller:
     def _direct_setup(self,action,params):
         from direct_phone import AdbClient
         adb=AdbClient(self.profile.get('adb_path'),self.profile.get('direct_device'))
-        if action=='direct_usb':
+        if action=='direct_select':
+            if set(params)!={'device'} or not isinstance(params['device'],str) or not params['device'] or len(params['device'])>256:raise ValueError('Vælg en mobil fra listen')
+            adb=AdbClient(self.profile.get('adb_path'),params['device'])
+            selected=adb.select();model=adb.verify_model()
+            from direct_phone import transport_kind
+            transport=transport_kind(selected)
+            with self.lock:
+                self.profile.update(connection_mode='direct' if self.profile['connection_mode']=='direct' else 'samsung_adb',direct_device=selected,connection_transport=transport)
+                atomic_json(self.profile_path,self.profile)
+            self.update(connection={'device':selected,'model':model,'transport':transport},message='Kameramobil valgt: '+model+'. Kameraet er ikke åbnet.')
+        elif action=='direct_usb':
             if params:raise ValueError('Ukendte USB-parametre')
             self.update(message='Finder godkendt S10e via USB…')
             adb=AdbClient(self.profile.get('adb_path'),preference='usb')

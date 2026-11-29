@@ -89,6 +89,11 @@ class AdbClient:
         return matches
     def _select_transport(self,rows,available):
         saved=self.device
+        if saved and transport_kind(saved)=='usb' and self.preference=='usb':
+            if saved not in available:raise RuntimeError('Den valgte USB-mobil er ikke tilsluttet og godkendt. Vælg en mobil igen; en anden bruges ikke automatisk')
+            self.device=saved;self.verify_model();return self.device
+        if saved and transport_kind(saved)=='wifi' and self.preference=='wifi' and saved not in available:
+            raise RuntimeError('Den valgte Wi-Fi-mobil er ikke forbundet. Forbind den igen eller vælg en mobil fra listen')
         if self.preference in ('auto','usb'):
             matches=self._matching([d for d in available if transport_kind(d)=='usb'])
             if len(matches)>1:raise RuntimeError('Flere S10e er tilsluttet via USB. Tilslut præcis én til denne optagekø')

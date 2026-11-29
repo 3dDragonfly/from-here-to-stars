@@ -255,3 +255,14 @@ Offline star catalogue - 2026-11-29
 [ ] Apply proper motion and validate precision once star-based calibration exists.
     The current fixed-star data supports coarse guidance; it does not predict
     moving Solar System objects or establish star identities in an image.
+
+
+Phone role selection - 2026-11-29
+[x] List authorized phones with friendly model names, transport and supported roles.
+[x] Select an exact S10e camera through the shared queue without taking a photo.
+[x] Route a separately selected A26 to the existing pointing window.
+[x] Replace fixed S10e window headings and label camera versus pointing roles.
+[x] Keep model guards; unsupported A26 capture is not enabled by sensor selection.
+[x] Stop explicit USB/Wi-Fi camera selection when its address disappears instead
+    of silently switching to another phone. Automatic USB-first remains separate.
+[ ] Add generic JPEG capture and capability validation for additional phone models.

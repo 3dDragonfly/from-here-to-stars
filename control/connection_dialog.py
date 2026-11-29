@@ -3,12 +3,24 @@ import json,queue,threading,time
 from pathlib import Path
 
 
-def show_connection(root,controller):
+def show_connection(root,controller,on_pointing=None):
     import tkinter as tk
     from tkinter import ttk,filedialog
     dialog=tk.Toplevel(root);dialog.title('USB / Wi-Fi — From Here to Stars');dialog.geometry('900x850');dialog.minsize(850,790);dialog.configure(bg='#152238')
     panel=ttk.Frame(dialog,padding=18);panel.pack(fill='both',expand=True)
-    ttk.Label(panel,text='Direkte forbindelse til S10e',font=('Segoe UI Semibold',18)).pack(anchor='w')
+    title_row=ttk.Frame(panel);title_row.pack(fill='x')
+    ttk.Label(title_row,text='Mobilforbindelse',font=('Segoe UI Semibold',18)).pack(side='left')
+    picker_window=[None]
+    def pick_phone():
+        if picker_window[0] is not None and picker_window[0].winfo_exists():picker_window[0].lift();return
+        from phone_picker import show_phone_picker
+        def camera_selected(item):
+            transport_choice.set(item['transport'])
+            if mode.get()=='Telefonlink (tidligere)':mode.set('Samsung Pro')
+            run('direct_select',{'device':item['device']})
+            if error[0]:raise RuntimeError(error[0])
+        picker_window[0]=show_phone_picker(dialog,controller,camera_selected,on_pointing)
+    ttk.Button(title_row,text='Vælg mobil …',command=pick_phone).pack(side='right')
     transport_help=tk.StringVar()
     ttk.Label(panel,textvariable=transport_help,wraplength=830).pack(anchor='w',pady=(8,10))
     profile=controller.profile;device=profile.get('direct_device','');parts=device.rsplit(':',1)
@@ -48,7 +60,7 @@ def show_connection(root,controller):
     ttk.Label(usb_line,textvariable=verified,wraplength=570).pack(side='left',padx=6)
     ttk.Separator(panel).pack(fill='x',pady=8)
     ttk.Label(panel,text='1. Wi-Fi-parring (kun ved Wi-Fi)',font=('Segoe UI Semibold',12)).pack(anchor='w')
-    next_step=tk.StringVar(value='På S10e: åbn Par enhed med parringskode')
+    next_step=tk.StringVar(value='På mobilen: åbn Par enhed med parringskode')
     ttk.Label(panel,textvariable=next_step,foreground='#7ed8c1',font=('Segoe UI Semibold',11),wraplength=820).pack(anchor='w',pady=(6,4))
     fields=ttk.Frame(panel);fields.pack(fill='x',pady=6);wifi_entries=[]
     for index,(label,var,hidden) in enumerate([('IP-adresse',host,False),('Forbindelsesport (hovedsiden)',port,False),('Parringsport (parringsdialogen)',pairing_port,False),('Parringskode (6 cifre)',code,True)]):
@@ -85,7 +97,7 @@ def show_connection(root,controller):
         except Exception as exc:error[0]=str(exc);info.set(str(exc))
     reconnect_button=button(actions,'Forbind igen',reconnect)
     ttk.Separator(panel).pack(fill='x',pady=12)
-    ttk.Label(panel,text='2. Kamera på S10e',font=('Segoe UI Semibold',12)).pack(anchor='w')
+    ttk.Label(panel,text='2. Kamera (S10e understøttes til optagelse)',font=('Segoe UI Semibold',12)).pack(anchor='w')
     install=ttk.Frame(panel);install.pack(fill='x',pady=5)
     install_button=button(install,'Installer Camera2-app',lambda:run('direct_install'))
     open_button=button(install,'Åbn på telefonen',lambda:run('direct_open'))
@@ -119,9 +131,9 @@ def show_connection(root,controller):
                         host.set(phone['host']);port.set(str(phone['connect_port']))
                         if phone['pairing_port']:
                             pairing_port.set(str(phone['pairing_port']));error[0]=None
-                            info.set('Parringsdialog fundet. Indtast kun de seks cifre fra S10e og tryk Par og forbind.')
+                            info.set('Parringsdialog fundet. Indtast kun de seks cifre fra mobilen og tryk Par og forbind.')
                         elif not profile.get('direct_device'):
-                            info.set('Telefon fundet. På S10e: tryk Par enhed med parringskode, og lad dialogen være åben.')
+                            info.set('Telefon fundet. På mobilen: tryk Par enhed med parringskode, og lad dialogen være åben.')
                         last_discovered[0]=signature
             elif kind=='error':error[0]=value;info.set(value)
         state=controller.snapshot()
@@ -141,7 +153,7 @@ def show_connection(root,controller):
             for control in (install_button,open_button,check_button,live_button):control.configure(state='normal' if paired else 'disabled')
             if mode.get()!='Camera2':install_button.configure(state='disabled')
             if usb_only:
-                next_step.set('USB: tilslut datakablet, lås S10e op, godkend USB-fejlfinding og tryk Find og brug USB.')
+                next_step.set('USB: tilslut datakablet, lås mobilen op, godkend USB-fejlfinding og tryk Find og brug USB.')
             elif transport_choice.get()=='Automatisk (USB først)':
                 next_step.set('Automatisk: godkendt USB vælges først ved næste opgave. Uden USB bruges en entydig Wi-Fi-forbindelse.')
             elif paired:
@@ -149,7 +161,7 @@ def show_connection(root,controller):
             elif pairing_port.get():
                 next_step.set('Parringsdialogen er fundet. Skriv de seks cifre og tryk Par og forbind.')
             else:
-                next_step.set('På S10e: tryk på Trådløs fejlfinding → Par enhed med parringskode')
+                next_step.set('På mobilen: tryk på Trådløs fejlfinding → Par enhed med parringskode')
         from direct_phone import transport_name
         connection=state.get('connection') or {};cap=connection.get('capabilities')
         actual=transport_name(connection.get('device'))
@@ -173,7 +185,7 @@ def show_live(root,controller):
     from tkinter import ttk
     from PIL import Image,ImageTk
     import io
-    window=tk.Toplevel(root);window.title('S10e live — From Here to Stars');window.geometry('500x720');window.configure(bg='#090e17')
+    window=tk.Toplevel(root);window.title('Kamera live — From Here to Stars');window.geometry('500x720');window.configure(bg='#090e17')
     label=tk.Label(window,bg='#090e17',fg='#e6eef8',text='Forbinder til kameraet…');label.pack(fill='both',expand=True)
     caption=tk.StringVar(value='Livevisningen bruger kortere lukkertid end RAW-optagelserne.')
     ttk.Label(window,textvariable=caption,wraplength=470).pack(fill='x',padx=10,pady=10)

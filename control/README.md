@@ -279,3 +279,26 @@ kometer eller planeter, og det indeholder endnu ikke et plate-solving-indeks.
 Databasen, navne/ID-søgning, time→grad-konvertering, læsebeskyttelse og GUI-valg
 med genåbning testes i `tests/test_star_catalog.py`. Et særskilt forsøg blokerer
 netværk og DNS under både søgning og beregning af målretning.
+
+
+## Vælg mobil fra listen
+
+Åbn **Forbindelse … → Vælg mobil …**. Listen viser godkendte mobiler med model,
+USB/Wi-Fi-forbindelse og de funktioner, appen understøtter for modellen.
+
+- **Brug som kameramobil** vælger den konkrete S10e til optagelse og gemmer dens
+  enhedsadresse og transport. Handlingen åbner ikke kameraet og tager intet billede.
+- **Brug til pejling** åbner **Find mål …** med den valgte mobil markeret. Tryk
+  **Forbind sensorer** der. Pejlemobilen kan være en A26, mens S10e er kameramobil.
+- A26 og andre endnu ikke understøttede kameraer kan ikke vælges som kameramobil.
+  Sensorstøtte kontrolleres ved forbindelse; listen er ikke bevis for RAW-støtte.
+
+Ved et udtrykkeligt USB- eller Wi-Fi-kameravalg stopper forbindelsen med en fejl,
+hvis den valgte adresse forsvinder. En anden mobil overtager ikke lydløst.
+**Automatisk (USB først)** har fortsat sin separate søgepolitik ved opgavestart.
+Vinduestitlerne er nu generelle; oplysninger om kamera og pejling er mærket efter
+opgave, frem for at alle skærme kaldes S10e. Kameraadapterne er stadig begrænset
+til S10e, indtil flere modeller er fysisk valideret.
+
+API/CLI: `direct_select --device SERIAL --wait` vælger en allerede godkendt
+kameramobil. Den bruger den fælles kø og kontrollerer model, før valget gemmes.

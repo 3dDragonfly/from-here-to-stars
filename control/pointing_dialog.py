@@ -6,7 +6,7 @@ from pointing import PointingLink,TARGETS,location_values,target_altaz,guidance
 from direct_phone import atomic_json
 
 
-def show_pointing(root,controller):
+def show_pointing(root,controller,preferred_device=None):
     import tkinter as tk
     from tkinter import ttk
     dialog=tk.Toplevel(root);dialog.title('Find mål — From Here to Stars');dialog.geometry('920x760');dialog.minsize(850,710)
@@ -17,6 +17,7 @@ def show_pointing(root,controller):
     path=controller.runtime/'pointing.json'
     try:saved=json.loads(path.read_text(encoding='utf-8'))
     except (OSError,ValueError):saved={}
+    if preferred_device:saved['device']=preferred_device
     location=saved.get('location') or {}
     place=tk.StringVar(value=saved.get('place','Observatørsted'))
     latitude=tk.StringVar(value=str(location.get('latitude','')))
@@ -35,9 +36,9 @@ def show_pointing(root,controller):
     ra=tk.StringVar(value=str(initial[0]));dec=tk.StringVar(value=str(initial[1]))
     device=tk.StringVar();devices={};connected_info=[None];latest=[None];working=[False]
     events=queue.Queue();actions=queue.Queue();stop=threading.Event();buttons=[]
-    info=tk.StringVar(value='Vælg en godkendt telefon til sensordata. Kameraets modelbegrænsning ændres ikke.')
+    info=tk.StringVar(value='Vælg mobilen, der skal vise retning. Den kan være forskellig fra kameramobilen.')
     row=ttk.Frame(panel);row.pack(fill='x')
-    ttk.Label(row,text='Sensor-telefon').pack(side='left',padx=(0,8))
+    ttk.Label(row,text='Mobil til pejling').pack(side='left',padx=(0,8))
     chooser=ttk.Combobox(row,textvariable=device,state='readonly',width=43);chooser.pack(side='left',padx=(0,8))
     def button(parent,label,action):
         b=ttk.Button(parent,text=label,command=action);b.pack(side='left',padx=(0,6));buttons.append(b);return b
@@ -146,7 +147,8 @@ def show_pointing(root,controller):
                 kind,value=events.get_nowait()
                 if kind=='devices':
                     devices.clear()
-                    for item in value:devices[f'{item["model"]} · {item["transport"]} · {item["device"]}']=item['device']
+                    from phone_picker import phone_name
+                    for item in value:devices[f'{phone_name(item["model"])} · {item["transport"]} · {item["device"]}']=item['device']
                     chooser.configure(values=tuple(devices))
                     previous=next((label for label,key in devices.items() if key==saved.get('device')),None)
                     if previous:device.set(previous)
@@ -172,6 +174,12 @@ def show_pointing(root,controller):
                 horizontal.set('—');vertical.set('—');distance.set('');sensor_text.set('Ingen gyldig retningsvisning');info.set(direction['message'])
         for b in buttons:b.configure(state='disabled' if working[0] else 'normal')
         dialog.after(100,update)
+    def select_sensor_device(serial):
+        saved['device']=serial
+        for label,key in devices.items():
+            if key==serial:device.set(label);return
+        if not working[0]:request('devices')
+    dialog.select_sensor_device=select_sensor_device
     def close():stop.set();dialog.destroy()
     dialog.protocol('WM_DELETE_WINDOW',close)
     dialog.bind('<Destroy>',lambda e:stop.set() if e.widget is dialog else None)

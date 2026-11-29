@@ -79,7 +79,7 @@ def make_server(controller, token, port=8765):
                     self.respond(controller.configure(body))
                 elif self.path == '/api/stop':
                     self.respond(controller.stop())
-                elif self.path in ['/api/'+a for a in ('connect','capture','import','preview','raw','repair','focus_read','focus_set','focus_test','direct_pair','direct_connect','direct_install','direct_open','direct_usb')]:
+                elif self.path in ['/api/'+a for a in ('connect','capture','import','preview','raw','repair','focus_read','focus_set','focus_test','direct_pair','direct_connect','direct_install','direct_open','direct_usb','direct_select')]:
                     request_id = body.pop('request_id',None)
                     if request_id is not None and (not isinstance(request_id,str) or len(request_id)>128):
                         raise ValueError('Invalid request_id')
@@ -100,7 +100,7 @@ def desktop(controller):
     from tkinter import ttk, filedialog
     from image_viewer import ImageViewer, display_source
     root = tk.Tk()
-    root.title('From Here to Stars — S10e kontrol')
+    root.title('From Here to Stars — kontrol')
     root.geometry('1130x780')
     geometry_file=controller.runtime/'window.json'
     if geometry_file.exists():
@@ -126,7 +126,7 @@ def desktop(controller):
     head = ttk.Frame(root,padding=18)
     head.pack(fill='x')
     ttk.Label(head,text='From Here to Stars',style='Title.TLabel').pack(anchor='w')
-    connection_caption=tk.StringVar(value='S10e · optagelse og hurtig forhåndsvisning')
+    connection_caption=tk.StringVar(value='Kameramobil · optagelse og hurtig forhåndsvisning')
     ttk.Label(head,textvariable=connection_caption,style='Sub.TLabel').pack(anchor='w',pady=(3,0))
     main = ttk.Frame(root,padding=(18,0,18,12))
     main.pack(fill='both',expand=True)
@@ -232,13 +232,13 @@ def desktop(controller):
         dialog.title('Fokus — From Here to Stars');dialog.geometry('820x680');dialog.minsize(760,620)
         dialog.configure(bg='#152238')
         panel=ttk.Frame(dialog,padding=18);panel.pack(fill='both',expand=True)
-        ttk.Label(panel,text='Fokus på S10e',font=('Segoe UI Semibold',17)).pack(anchor='w')
+        ttk.Label(panel,text='Fokus på kameramobilen',font=('Segoe UI Semibold',17)).pack(anchor='w')
         focus_connection_mode=controller.profile['connection_mode']
         direct=focus_connection_mode=='direct'
         capabilities_file=controller.runtime/'direct-capabilities.json'
         cap=json.loads(capabilities_file.read_text()) if direct and capabilities_file.is_file() else {}
         maximum=cap.get('focus_max_diopters',10) if direct else 1
-        description='Åbn kamera-appen på S10e. Fokus læses direkte fra kameraet; 0 = uendeligt.' if direct else ('Samsung Pro styres via den valgte USB- eller Wi-Fi-forbindelse. Hold ISO og lukkertid uændret under testen.' if controller.profile['connection_mode']=='samsung_adb' else 'Åbn Kamera → Pro i Telefonlink. Hold telefonen og ISO/lukkertid uændret under testen.')
+        description='Åbn kamera-appen på den valgte mobil. Fokus læses direkte fra kameraet; 0 = uendeligt.' if direct else ('Samsung Pro styres via den valgte USB- eller Wi-Fi-forbindelse. Hold ISO og lukkertid uændret under testen.' if controller.profile['connection_mode']=='samsung_adb' else 'Åbn Kamera → Pro i Telefonlink. Hold telefonen og ISO/lukkertid uændret under testen.')
         ttk.Label(panel,text=description,wraplength=730).pack(anchor='w',pady=(6,12))
         line=ttk.Frame(panel);line.pack(fill='x')
         current_focus=controller.snapshot().get('focus_current')
@@ -322,13 +322,14 @@ def desktop(controller):
         if connection_window[0] is not None and connection_window[0].winfo_exists():
             connection_window[0].lift();return
         from connection_dialog import show_connection
-        connection_window[0]=show_connection(root,controller)
+        connection_window[0]=show_connection(root,controller,on_pointing=show_target_finder)
     pointing_window=[None]
-    def show_target_finder():
+    def show_target_finder(device=None):
         if pointing_window[0] is not None and pointing_window[0].winfo_exists():
+            if device:pointing_window[0].select_sensor_device(device)
             pointing_window[0].lift();return
         from pointing_dialog import show_pointing
-        pointing_window[0]=show_pointing(root,controller)
+        pointing_window[0]=show_pointing(root,controller,preferred_device=device)
     ttk.Button(head,text='Find mål …',command=show_target_finder).place(relx=1,x=-250,y=18,anchor='ne')
     ttk.Button(head,text='Forbindelse …',command=show_direct_connection).place(relx=1,x=-120,y=18,anchor='ne')
     ttk.Button(head,text='Fokus …',command=show_focus).place(relx=1,x=-18,y=18,anchor='ne')
@@ -342,7 +343,10 @@ def desktop(controller):
         actual=transport_name(connection.get('device'))
         selected={'auto':'Automatisk (USB først)','usb':'USB','wifi':'Wi-Fi'}[s['profile'].get('connection_transport','auto')]
         camera_name='Samsung Pro' if mode=='samsung_adb' else 'Camera2'
-        connection_caption.set((f'S10e · {camera_name} · '+(f'{actual} · '+('aktiv' if s['busy'] else 'senest kontrolleret') if connection.get('device') else f'valg: {selected}')) if direct else 'S10e · Telefonlink · optagelse og hurtig forhåndsvisning')
+        from phone_picker import phone_name
+        model=connection.get('model') or (connection.get('capabilities') or {}).get('model')
+        camera_label=phone_name(model) if model else 'Kameramobil: ikke kontrolleret'
+        connection_caption.set((f'{camera_label} · {camera_name} · '+(f'{actual} · '+('aktiv' if s['busy'] else 'senest kontrolleret') if connection.get('device') else f'valg: {selected}')) if direct else 'Kameramobil · Telefonlink · optagelse og hurtig forhåndsvisning')
         guidance.set('Indstil ISO og lukkertid i Samsung Pro.\nFokus og optagelse styres fra appen.' if mode=='samsung_adb' else ('ISO og blænde vælges i Forbindelse …\nLukkertid og fokus styres fra appen.' if mode=='direct' else 'Indstil ISO og lukkertid i Pro.\nFokus styres med Fokus … øverst.'))
         source_caption.set((f'Valg: {selected} · senest: {actual}') if direct else source.get())
         source_button.configure(state='disabled' if direct or s['busy'] else 'normal')

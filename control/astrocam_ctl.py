@@ -15,9 +15,10 @@ def main():
     if sys.stderr is not None:
         sys.stderr.reconfigure(encoding='utf-8')
     parser=argparse.ArgumentParser(description='From Here to Stars control client')
-    parser.add_argument('action',choices=['status','connect','capture','stop','config','import','preview','raw','repair','focus_read','focus_set','focus_test','direct_pair','direct_connect','direct_install','direct_open','direct_usb'])
+    parser.add_argument('action',choices=['status','connect','capture','stop','config','import','preview','raw','repair','focus_read','focus_set','focus_test','direct_pair','direct_connect','direct_install','direct_open','direct_usb','direct_select'])
     parser.add_argument('--runtime',type=Path,default=Path(__file__).resolve().parents[1]/'runtime')
     parser.add_argument('--host',type=str)
+    parser.add_argument('--device',type=str)
     parser.add_argument('--connect-port',type=int)
     parser.add_argument('--pairing-port',type=int)
     parser.add_argument('--pairing-code-stdin',action='store_true',help='Læs engangskoden fra stdin, aldrig fra kommandolinjeargumenter')
@@ -58,7 +59,7 @@ def main():
             result=call('status')
         else:
             body={}
-            for option,key in [('host','host'),('connect_port','connect_port'),('pairing_port','pairing_port'),('focus','focus'),('values','values'),('frames','frames'),('count','count'),('exposure','exposure_seconds'),('pause','pause_seconds'),
+            for option,key in [('device','device'),('host','host'),('connect_port','connect_port'),('pairing_port','pairing_port'),('focus','focus'),('values','values'),('frames','frames'),('count','count'),('exposure','exposure_seconds'),('pause','pause_seconds'),
                                ('input','input'),('camera_dir','camera_dir')]:
                 value=getattr(args,option)
                 if value is not None:
